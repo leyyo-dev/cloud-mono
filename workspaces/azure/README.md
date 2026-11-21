@@ -1,0 +1,84 @@
+<!-- prettier-ignore-start -->
+<!-- banner:start -->
+```text
+          ░██                           ░██
+          ░██                           ░██
+ ░███████ ░██ ░███████ ░██    ░██ ░████████
+░██    ░██░██░██    ░██░██    ░██░██    ░██
+░██       ░██░██    ░██░██    ░██░██    ░██
+░██    ░██░██░██    ░██░██   ░███░██   ░███
+ ░███████ ░██ ░███████  ░█████░██ ░█████░██
+
+ ░██████  ░█████████░██    ░██░██░████░███████
+      ░██      ░███ ░██    ░██░███   ░██    ░██
+ ░███████    ░███   ░██    ░██░██    ░█████████
+░██   ░██  ░███     ░██   ░███░██    ░██
+ ░█████░██░█████████ ░█████░██░██     ░███████
+```
+<!-- banner:end -->
+<!-- prettier-ignore-end -->
+
+🟩 leyyo
+🟩 azure
+🟩 credentials
+🟩 entra-id
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
+# @leyyo/cloud-azure
+
+The Entra ID (Azure AD) credentials of every Leyyo Azure driver (broker, bucket, search, document,
+widecolumn, email, ...): one set of config fields, a `TokenCredential` of `@azure/identity` built
+from them for the SDK clients, and a bearer token for REST calls (Microsoft Graph). It never gets
+tokens itself: `@azure/identity` does, loaded only on the first token.
+
+The keys of a service (a storage account key or connection string, a Cosmos DB key, a Search
+admin key, a Service Bus SAS, an ACS access key) stay the driver's own options: each service reads
+them its own way. A driver uses its key when one is set, else `azureCredentials.credentialOf(...)`.
+
+## Config fields
+
+```ts
+import { Config, Field } from '@leyyo/core';
+import { azureCredentials } from '@leyyo/cloud-azure';
+
+@Config(SEARCH_AZURE_CONFIG, { prefix: 'SEARCH_AZURE', onDemand: true })
+export class SearchAzureConfig extends azureCredentials.fieldsOf(Object) {
+  @Field('leyyo.core.PlainText') endpoint!: string;
+}
+```
+
+| Field                       | Key (`SEARCH_AZURE` as the prefix)         | Notes                                |
+| --------------------------- | ------------------------------------------ | ------------------------------------ |
+| `tenantId`                  | `SEARCH_AZURE_TENANT_ID`                   | with a secret or a certificate       |
+| `clientId`                  | `SEARCH_AZURE_CLIENT_ID`                   | the app registration                 |
+| `clientSecret`              | `SEARCH_AZURE_CLIENT_SECRET`               | secret                               |
+| `clientCertificatePath`     | `SEARCH_AZURE_CLIENT_CERTIFICATE_PATH`     | a PEM or PFX file                    |
+| `clientCertificatePassword` | `SEARCH_AZURE_CLIENT_CERTIFICATE_PASSWORD` | secret                               |
+| `federatedTokenFile`        | `SEARCH_AZURE_FEDERATED_TOKEN_FILE`        | AKS workload identity of another app |
+| `managedIdentityClientId`   | `SEARCH_AZURE_MANAGED_IDENTITY_CLIENT_ID`  | a user-assigned managed identity     |
+| `authorityHost`             | `SEARCH_AZURE_AUTHORITY_HOST`              | a national cloud's Entra ID          |
+
+Every field is sealed. One source at most: a client secret, a client certificate, a federated
+token file or a managed identity. Without one, `DefaultAzureCredential` (environment, the pod's
+workload identity, managed identity, then Azure CLI, Azure Developer CLI and PowerShell); in
+production set `AZURE_TOKEN_CREDENTIALS=prod` so the developer tools are never tried. Two sources,
+a secret or a certificate without `tenantId` and `clientId`, and a certificate password without a
+certificate are `DeveloperError`s (`leyyo.cloud.azure.conflicting-credentials`,
+`.partial-credentials`).
+
+## Credentials and bearer tokens
+
+```ts
+const credential = azureCredentials.credentialOf(options); // for an SDK client
+new SearchIndexClient(endpoint, indexName, credential);
+
+// tokenProvider of an HttpClient (@leyyo/http)
+const tokenProvider = azureCredentials.bearerOf(credential, 'https://graph.microsoft.com/.default');
+```
+
+`bearerOf` keeps a token until five minutes before it expires (or until the refresh time Entra ID
+gives), and the calls that wait for one share a request.

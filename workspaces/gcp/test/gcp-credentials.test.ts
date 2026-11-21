@@ -1,0 +1,126 @@
+import { afterEach, describe, test, vi } from 'vitest';
+import { strict as assert } from 'node:assert';
+import { Config, config, envSource, Field } from '@leyyo/core';
+import { testMatch, testTool } from '@leyyo/core/testing';
+import type { GoogleAuth } from 'google-auth-library';
+import { gcpCredentials } from '@leyyo/cloud-gcp';
+
+/** What the mocked classes of google-auth-library were built with. */
+const built: { name: string; options: Record<string, unknown> }[] = [];
+
+vi.mock('google-auth-library', () => ({
+  GoogleAuth: class {
+    readonly options: Record<string, unknown>;
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      built.push({ name: 'GoogleAuth', options });
+    }
+    getClient(): Promise<string> {
+      return Promise.resolve('source-client');
+    }
+  },
+  Impersonated: class {
+    readonly options: Record<string, unknown>;
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      built.push({ name: 'Impersonated', options });
+    }
+  },
+}));
+
+class Base {
+  @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
+}
+
+@Config('leyyo.cloud.gcp.test.FirstConfig', { prefix: 'FIRST_GCP', onDemand: true })
+class FirstConfig extends gcpCredentials.fieldsOf(Base) {}
+
+const KEY = JSON.stringify({
+  type: 'service_account',
+  client_email: 'sa@p.iam.gserviceaccount.com',
+});
+
+afterEach(() => {
+  built.length = 0;
+  config.$testReset();
+  vi.unstubAllEnvs();
+});
+
+describe('[1.1] fieldsOf', () => {
+  test('[1.1.1] adds the fields under the prefix of the config, the project also from GOOGLE_CLOUD_PROJECT', () => {
+    vi.stubEnv('GOOGLE_CLOUD_PROJECT', 'velo');
+    vi.stubEnv('FIRST_GCP_CREDENTIALS_JSON', KEY);
+    vi.stubEnv('FIRST_GCP_IMPERSONATE_SERVICE_ACCOUNT', 'reports@velo.iam.gserviceaccount.com');
+    vi.stubEnv('FIRST_GCP_TIMEOUT_MS', '5');
+    config.load({ sources: [envSource()] });
+    testMatch.like(config.get(FirstConfig), {
+      projectId: 'velo',
+      credentialsJson: KEY,
+      impersonateServiceAccount: 'reports@velo.iam.gserviceaccount.com',
+      timeoutMs: 5,
+    });
+    assert.equal(process.env['FIRST_GCP_CREDENTIALS_JSON'], undefined);
+  });
+});
+
+describe('[1.2] authOf', () => {
+  test('[1.2.1] ADC without a source, with the project and the cloud-platform scope', async () => {
+    await gcpCredentials.authOf({ projectId: 'velo' });
+    assert.deepEqual(built, [
+      {
+        name: 'GoogleAuth',
+        options: { projectId: 'velo', scopes: ['https://www.googleapis.com/auth/cloud-platform'] },
+      },
+    ]);
+    assert.equal(gcpCredentials.hasSource({ projectId: 'velo' }), false);
+  });
+
+  test('[1.2.2] the credentials of the JSON, with the scopes of the options', async () => {
+    await gcpCredentials.authOf({ credentialsJson: KEY, scopes: ['scope-a'] });
+    assert.deepEqual(built, [
+      {
+        name: 'GoogleAuth',
+        options: { credentials: JSON.parse(KEY) as unknown, scopes: ['scope-a'] },
+      },
+    ]);
+  });
+
+  test('[1.2.3] acts as the service account, with the base credentials as the source', async () => {
+    const auth = await gcpCredentials.authOf({
+      projectId: 'velo',
+      impersonateServiceAccount: 'reports@velo.iam.gserviceaccount.com',
+    });
+    assert.deepEqual(
+      built.map((i) => i.name),
+      ['GoogleAuth', 'Impersonated', 'GoogleAuth'],
+    );
+    assert.deepEqual(built[1]?.options, {
+      sourceClient: 'source-client',
+      targetPrincipal: 'reports@velo.iam.gserviceaccount.com',
+      targetScopes: ['https://www.googleapis.com/auth/cloud-platform'],
+    });
+    assert.equal(
+      (auth as unknown as { options: Record<string, unknown> }).options['projectId'],
+      'velo',
+    );
+  });
+
+  test('[1.2.4] refuses a JSON that is not an object, without showing it', async () => {
+    for (const credentialsJson of ['{"private_key": "x"', '[]', 'null']) {
+      const error = await testTool.rejectionOf(gcpCredentials.authOf({ credentialsJson }));
+      assert.equal((error as { code?: string }).code, 'leyyo.cloud.gcp.invalid-credentials');
+      assert.equal(JSON.stringify(error).includes('private_key'), false);
+    }
+  });
+});
+
+describe('[1.3] bearerOf', () => {
+  test('[1.3.1] gives the access token of the auth, and refuses none', async () => {
+    let token: string | null = 'ya29.token';
+    const auth = { getAccessToken: () => Promise.resolve(token) } as unknown as GoogleAuth;
+    const bearer = gcpCredentials.bearerOf(auth);
+    assert.equal(await bearer(), 'ya29.token');
+    token = null;
+    assert.equal(await testTool.rejectionCodeOf(bearer()), 'leyyo.cloud.gcp.no-token');
+  });
+});

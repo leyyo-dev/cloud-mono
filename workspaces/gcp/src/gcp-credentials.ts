@@ -1,0 +1,102 @@
+import { Alias, DeveloperError, Field, Sealed, Secret } from '@leyyo/core';
+import type { GoogleAuth, GoogleAuthOptions } from 'google-auth-library';
+import type {
+  GcpBearerProvider,
+  GcpCredentials,
+  GcpCredentialsBase,
+  GcpCredentialsFieldsClass,
+  GcpCredentialsOptions,
+} from './types.ts';
+
+/** The scope of the tokens when the options give none: every Google Cloud API. */
+const CLOUD_PLATFORM = 'https://www.googleapis.com/auth/cloud-platform';
+
+class GcpCredentialsImpl implements GcpCredentials {
+  fieldsOf<B extends GcpCredentialsBase>(base: B): GcpCredentialsFieldsClass<B> {
+    abstract class GcpCredentialsFieldsOf extends base {
+      @Field('leyyo.core.PlainText | undefined')
+      @Alias('GOOGLE_CLOUD_PROJECT')
+      @Sealed()
+      projectId: string | undefined;
+      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() credentialsJson:
+        string | undefined;
+      @Field('leyyo.core.PlainText | undefined') @Sealed() impersonateServiceAccount:
+        string | undefined;
+    }
+    return GcpCredentialsFieldsOf;
+  }
+
+  hasSource(options: GcpCredentialsOptions): boolean {
+    return options.credentialsJson !== undefined || options.impersonateServiceAccount !== undefined;
+  }
+
+  async authOf(options: GcpCredentialsOptions): Promise<GoogleAuth> {
+    const { projectId, impersonateServiceAccount } = options;
+    const credentials = this._parse(options.credentialsJson);
+    const scopes = options.scopes === undefined ? [CLOUD_PLATFORM] : [...options.scopes];
+    const { GoogleAuth: Auth, Impersonated } = await import('google-auth-library');
+    const project = projectId === undefined ? {} : { projectId };
+    const base = new Auth({
+      ...project,
+      ...(credentials === undefined ? {} : { credentials }),
+      scopes,
+    });
+    if (impersonateServiceAccount === undefined) {
+      return base;
+    }
+    const impersonated = new Impersonated({
+      sourceClient: await base.getClient(),
+      targetPrincipal: impersonateServiceAccount,
+      targetScopes: scopes,
+    });
+    return new Auth({ ...project, authClient: impersonated });
+  }
+
+  bearerOf(auth: GoogleAuth): GcpBearerProvider {
+    return async () => {
+      const token = await auth.getAccessToken();
+      if (!token) {
+        throw new DeveloperError(
+          'leyyo.cloud.gcp.no-token',
+          'The Google Cloud credentials gave no token',
+          {
+            hint: 'google-auth-library answers no access token when the credentials cannot give one.',
+            fix: 'Check the credential options, GOOGLE_APPLICATION_CREDENTIALS and the scopes.',
+          },
+        );
+      }
+      return token;
+    };
+  }
+
+  /**
+   * The credentials of a JSON, `undefined` without one.
+   * @throws {DeveloperError} `leyyo.cloud.gcp.invalid-credentials` when it is not a JSON object.
+   */
+  private _parse(json: string | undefined): GoogleAuthOptions['credentials'] {
+    if (json === undefined) {
+      return undefined;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      parsed = undefined;
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      // Never the JSON itself in the error: it holds a private key.
+      throw new DeveloperError(
+        'leyyo.cloud.gcp.invalid-credentials',
+        'Google Cloud credentials are not a JSON object',
+        {
+          hint: 'credentialsJson holds the whole content of a service account key or of an external account configuration.',
+          fix: 'Put the content of the JSON file into <PREFIX>_CREDENTIALS_JSON, or leave it out and name the file with GOOGLE_APPLICATION_CREDENTIALS.',
+        },
+      );
+    }
+    return parsed;
+  }
+}
+
+/** The credentials of every Leyyo Google Cloud driver. */
+export const gcpCredentials: GcpCredentials = new GcpCredentialsImpl();

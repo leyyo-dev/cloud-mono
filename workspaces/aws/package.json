@@ -1,0 +1,79 @@
+{
+  "name": "@leyyo/cloud-aws",
+  "version": "0.1.0",
+  "description": "AWS credentials of the Leyyo platform for Node.js: one config of keys, profile, assumed role and web identity for every AWS driver, resolved by the AWS SDK's providers, and a SigV4 signer on them",
+  "keywords": [
+    "leyyo",
+    "aws",
+    "credentials",
+    "sigv4",
+    "typescript",
+    "x-be-component",
+    "x-mr-child"
+  ],
+  "homepage": "https://github.com/leyyonet/cloud-mono#readme",
+  "bugs": {
+    "url": "https://github.com/leyyonet/cloud-mono/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leyyonet/cloud-mono.git",
+    "directory": "workspaces/aws"
+  },
+  "license": "ISC",
+  "author": {
+    "name": "Mustafa Yelmer"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "@leyyo/cloud-mono": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.existsSync('src/assets')&&fs.cpSync('src/assets','dist/assets',{recursive:true})\" && leyyo-build manifest",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "test:fix": "vitest run --update",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check": "npm run x:type && npm run lint && npm run format && npm run test",
+    "fix": "npm run format:fix && npm run lint:fix",
+    "clean": "rimraf dist",
+    "clean:all": "rimraf dist",
+    "x:type": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/credential-providers": "^3.1175.0",
+    "@smithy/types": "^4.20.0"
+  },
+  "peerDependencies": {
+    "@leyyo/core": "^2.0.61",
+    "@leyyo/http": "^2.0.23",
+    "@leyyo/http-signers": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@leyyo/http": {
+      "optional": true
+    },
+    "@leyyo/http-signers": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@leyyo/core": "^2.0.74",
+    "@leyyo/http": "^2.0.23",
+    "@leyyo/http-signers": "^0.1.0"
+  }
+}

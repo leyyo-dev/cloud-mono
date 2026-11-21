@@ -1,0 +1,71 @@
+<!-- prettier-ignore-start -->
+<!-- banner:start -->
+```text
+          ░██                           ░██
+          ░██                           ░██
+ ░███████ ░██ ░███████ ░██    ░██ ░████████        ░████████ ░███████ ░████████
+░██    ░██░██░██    ░██░██    ░██░██    ░██░██████░██    ░██░██    ░██░██    ░██
+░██       ░██░██    ░██░██    ░██░██    ░██       ░██    ░██░██       ░██    ░██
+░██    ░██░██░██    ░██░██   ░███░██   ░███       ░██   ░███░██    ░██░███   ░██
+ ░███████ ░██ ░███████  ░█████░██ ░█████░██        ░█████░██ ░███████ ░██░█████
+                                                         ░██          ░██
+                                                   ░███████           ░██
+```
+<!-- banner:end -->
+<!-- prettier-ignore-end -->
+
+🟩 leyyo
+🟩 gcp
+🟩 google-cloud
+🟩 credentials
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
+# @leyyo/cloud-gcp
+
+The credentials of every Leyyo Google Cloud driver (bucket, columnar, widecolumn, document,
+newsql, broker, llm, email, ...): one set of config fields, a `GoogleAuth` of
+`google-auth-library` built from them for the SDK clients (`authClient`), and an access token for
+REST calls. It never gets tokens itself: `google-auth-library` does, loaded on the first call.
+
+The API key of a service (Gemini) stays the driver's own option.
+
+## Config fields
+
+```ts
+import { Config, Field } from '@leyyo/core';
+import { gcpCredentials } from '@leyyo/cloud-gcp';
+
+@Config(BUCKET_GCS_CONFIG, { prefix: 'BUCKET_GCS', onDemand: true })
+export class BucketGcsConfig extends gcpCredentials.fieldsOf(BucketCommonConfig) {
+  @Field('leyyo.core.PlainText | undefined') apiEndpoint: string | undefined;
+}
+```
+
+| Field                       | Key (`BUCKET_GCS` as the prefix)                   | Notes                                                                         |
+| --------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `projectId`                 | `BUCKET_GCS_PROJECT_ID`, or `GOOGLE_CLOUD_PROJECT` | the one of the credentials when missing                                       |
+| `credentialsJson`           | `BUCKET_GCS_CREDENTIALS_JSON`                      | secret; a service account key or a Workload Identity Federation configuration |
+| `impersonateServiceAccount` | `BUCKET_GCS_IMPERSONATE_SERVICE_ACCOUNT`           | the email of a service account to act as                                      |
+
+Every field is sealed. Without a JSON, Application Default Credentials: the file of
+`GOOGLE_APPLICATION_CREDENTIALS`, the gcloud user, GKE workload identity, the metadata server.
+There is no key file option: `google-auth-library` deprecates `keyFilename`, ADC reads the file of
+`GOOGLE_APPLICATION_CREDENTIALS` itself, and a driver that needs a key of its own takes the
+file's content in `credentialsJson`. With `impersonateServiceAccount` the base credentials (the
+JSON or ADC) need `roles/iam.serviceAccountTokenCreator` on that account. The scopes are
+`cloud-platform` unless the options give others in code. A JSON that is not an object is
+`leyyo.cloud.gcp.invalid-credentials` (the error never shows it).
+
+## Auth and access tokens
+
+```ts
+const auth = await gcpCredentials.authOf(options); // in the driver's async open()
+new Storage({ projectId, authClient: auth });
+
+// tokenProvider of an HttpClient (@leyyo/http)
+const tokenProvider = gcpCredentials.bearerOf(auth);
+```
