@@ -124,3 +124,34 @@ describe('[1.3] bearerOf', () => {
     assert.equal(await testTool.rejectionCodeOf(bearer()), 'leyyo.cloud.gcp.no-token');
   });
 });
+
+describe('[1.4] subject', () => {
+  test('[1.4.1] acts for the user with the key of the service account', async () => {
+    await gcpCredentials.authOf({
+      credentialsJson: KEY,
+      subject: 'orders@velo.example',
+      scopes: ['https://www.googleapis.com/auth/gmail.send'],
+    });
+    assert.deepEqual(built, [
+      {
+        name: 'GoogleAuth',
+        options: {
+          credentials: JSON.parse(KEY) as unknown,
+          clientOptions: { subject: 'orders@velo.example' },
+          scopes: ['https://www.googleapis.com/auth/gmail.send'],
+        },
+      },
+    ]);
+  });
+
+  test('[1.4.2] refuses a subject with an impersonated service account', async () => {
+    const code = await testTool.rejectionCodeOf(
+      gcpCredentials.authOf({
+        subject: 'orders@velo.example',
+        impersonateServiceAccount: 'reports@velo.iam.gserviceaccount.com',
+      }),
+    );
+    assert.equal(code, 'leyyo.cloud.gcp.subject-with-impersonation');
+    assert.equal(built.length, 0);
+  });
+});

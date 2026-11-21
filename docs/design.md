@@ -79,6 +79,10 @@ later. server-mono/azure (Azure Functions) reads no credentials.
   wrapped in `Impersonated` when a service account is to be acted as.
 - `bearerOf(auth)`: the `tokenProvider` of an `HttpClient`; `google-auth-library` keeps and
   refreshes the token.
+- `subject` (decided 2026-11-22, for Gmail): the Workspace user of domain-wide delegation, in
+  code only, given to google-auth-library as `clientOptions.subject`. It needs a service account
+  key; with `impersonateServiceAccount` it is refused, since the impersonated account has no key
+  to sign the user's JWT with.
 - The API key of a service (Gemini) stays the driver's own option.
 
 Consumers: bucket-mono/gcs, columnar-mono/bigquery, widecolumn-mono/bigtable,

@@ -22,6 +22,13 @@ export interface GcpCredentialsOptions {
   readonly impersonateServiceAccount?: string | undefined;
   /** The OAuth scopes of the tokens; `https://www.googleapis.com/auth/cloud-platform` by default. */
   readonly scopes?: readonly string[] | undefined;
+  /**
+   * The Google Workspace user the service account acts for (domain-wide delegation), e.g. the
+   * mailbox that sends with Gmail; given in code. It needs a service account key (`credentialsJson`
+   * or the file of `GOOGLE_APPLICATION_CREDENTIALS`), whose client id is allowed the scopes in the
+   * Admin console; never with `impersonateServiceAccount`.
+   */
+  readonly subject?: string | undefined;
 }
 
 /** The fields `gcpCredentials.fieldsOf(...)` adds to a config class, as the engine fills them. */
@@ -71,7 +78,8 @@ export interface GcpCredentials {
    * is loaded on the first call; with impersonation the base credentials are found here (ADC may
    * ask the metadata server).
    * @throws {DeveloperError} `leyyo.cloud.gcp.invalid-credentials` when `credentialsJson` is not
-   * a JSON object.
+   * a JSON object; `leyyo.cloud.gcp.subject-with-impersonation` with both `subject` and
+   * `impersonateServiceAccount`.
    */
   authOf(options: GcpCredentialsOptions): Promise<GoogleAuth>;
   /**

@@ -31,7 +31,17 @@ class GcpCredentialsImpl implements GcpCredentials {
   }
 
   async authOf(options: GcpCredentialsOptions): Promise<GoogleAuth> {
-    const { projectId, impersonateServiceAccount } = options;
+    const { projectId, impersonateServiceAccount, subject } = options;
+    if (subject !== undefined && impersonateServiceAccount !== undefined) {
+      throw new DeveloperError(
+        'leyyo.cloud.gcp.subject-with-impersonation',
+        'Google Cloud credentials act for a user or as a service account, not both',
+        {
+          hint: 'Domain-wide delegation signs a JWT for the user with the key of the service account; an impersonated service account has no key here.',
+          fix: 'Give the key of the service account that has domain-wide delegation (<PREFIX>_CREDENTIALS_JSON or GOOGLE_APPLICATION_CREDENTIALS) and leave <PREFIX>_IMPERSONATE_SERVICE_ACCOUNT out.',
+        },
+      );
+    }
     const credentials = this._parse(options.credentialsJson);
     const scopes = options.scopes === undefined ? [CLOUD_PLATFORM] : [...options.scopes];
     const { GoogleAuth: Auth, Impersonated } = await import('google-auth-library');
@@ -39,6 +49,7 @@ class GcpCredentialsImpl implements GcpCredentials {
     const base = new Auth({
       ...project,
       ...(credentials === undefined ? {} : { credentials }),
+      ...(subject === undefined ? {} : { clientOptions: { subject } }),
       scopes,
     });
     if (impersonateServiceAccount === undefined) {

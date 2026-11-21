@@ -60,6 +60,22 @@ JSON or ADC) need `roles/iam.serviceAccountTokenCreator` on that account. The sc
 `cloud-platform` unless the options give others in code. A JSON that is not an object is
 `leyyo.cloud.gcp.invalid-credentials` (the error never shows it).
 
+## Acting for a Workspace user
+
+`subject` (in code) is the Google Workspace user a service account acts for, through domain-wide
+delegation: Gmail sends as that mailbox. It needs a service account key (`credentialsJson` or the
+file of `GOOGLE_APPLICATION_CREDENTIALS`) whose client id is allowed the scopes in the Admin
+console, and never goes with `impersonateServiceAccount`
+(`leyyo.cloud.gcp.subject-with-impersonation`).
+
+```ts
+const auth = await gcpCredentials.authOf({
+  ...options,
+  subject: 'orders@velo.example',
+  scopes: ['https://www.googleapis.com/auth/gmail.send'],
+});
+```
+
 ## Auth and access tokens
 
 ```ts
