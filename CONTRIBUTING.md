@@ -33,8 +33,8 @@ package's `src/namespace.ts` (`FQN.of('X')`, prefix `leyyo.cloud.{cloud}`), made
 
 ## Tests
 
-- Vitest; tests live in each package's `test/` folder as `*.test.ts`, with hierarchical ids
-  (`[1.1.2] ...`).
+- Vitest; tests live in each package's `test/` folder as `*.test.ts`, named by their id
+  (`[cloud-t12] ...`, numbers from `commands/next-id.cjs` of leyyo/common-mono).
 - `describe`/`test` are imported from `vitest` (never `it`); assertions use `node:assert` and
   `testMatch` / `testTool` of `@leyyo/core/testing`. The cloud's library is mocked
   (`vi.mock`); no test calls a cloud.

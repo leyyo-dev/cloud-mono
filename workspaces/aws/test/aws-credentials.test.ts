@@ -47,8 +47,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('[1.1] fieldsOf', () => {
-  test('[1.1.1] adds the fields under the prefix of each config, the region also from AWS_REGION', () => {
+describe('fieldsOf', () => {
+  test('[cloud-t10] adds the fields under the prefix of each config, the region also from AWS_REGION', () => {
     vi.stubEnv('AWS_REGION', 'eu-west-1');
     vi.stubEnv('FIRST_AWS_ACCESS_KEY_ID', 'AKFIRST');
     vi.stubEnv('FIRST_AWS_SECRET_ACCESS_KEY', 'secret');
@@ -75,8 +75,8 @@ describe('[1.1] fieldsOf', () => {
   });
 });
 
-describe('[1.2] providerOf', () => {
-  test('[1.2.1] gives the keys as they are, without loading the SDK', async () => {
+describe('providerOf', () => {
+  test('[cloud-t11] gives the keys as they are, without loading the SDK', async () => {
     const provider = awsCredentials.providerOf({
       accessKeyId: 'AK',
       secretAccessKey: 'secret',
@@ -90,7 +90,7 @@ describe('[1.2] providerOf', () => {
     assert.equal(calls.length, 0);
   });
 
-  test('[1.2.2] uses the default chain without a source, with the profile when given', async () => {
+  test('[cloud-t12] uses the default chain without a source, with the profile when given', async () => {
     assert.deepEqual(await awsCredentials.providerOf({})(), nextIdentity);
     await awsCredentials.providerOf({ profile: 'dev' })();
     assert.deepEqual(calls, [
@@ -99,7 +99,7 @@ describe('[1.2] providerOf', () => {
     ]);
   });
 
-  test('[1.2.3] assumes a role with the keys, the session name, the external id and the region', async () => {
+  test('[cloud-t13] assumes a role with the keys, the session name, the external id and the region', async () => {
     await awsCredentials.providerOf({
       region: 'eu-central-1',
       accessKeyId: 'AK',
@@ -119,7 +119,7 @@ describe('[1.2] providerOf', () => {
     assert.deepEqual(await master(), { accessKeyId: 'AK', secretAccessKey: 'secret' });
   });
 
-  test('[1.2.4] assumes a role with a profile through the chain', async () => {
+  test('[cloud-t14] assumes a role with a profile through the chain', async () => {
     await awsCredentials.providerOf({ profile: 'dev', roleArn: 'arn:aws:iam::1:role/r' })();
     assert.deepEqual(
       calls.map((i) => i.name),
@@ -128,7 +128,7 @@ describe('[1.2] providerOf', () => {
     assert.deepEqual(calls[0]?.init, { profile: 'dev' });
   });
 
-  test('[1.2.5] assumes a role with a web identity token file', async () => {
+  test('[cloud-t15] assumes a role with a web identity token file', async () => {
     await awsCredentials.providerOf({
       region: 'eu-west-1',
       webIdentityTokenFile: '/var/token',
@@ -148,7 +148,7 @@ describe('[1.2] providerOf', () => {
     ]);
   });
 
-  test('[1.2.6] keeps the credentials, shares one read, and reads again 5 minutes before they expire', async () => {
+  test('[cloud-t16] keeps the credentials, shares one read, and reads again 5 minutes before they expire', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
     nextIdentity = {
       accessKeyId: 'ASIA1',
@@ -170,7 +170,7 @@ describe('[1.2] providerOf', () => {
     assert.equal(reads, 2);
   });
 
-  test('[1.2.7] refuses partial keys and a session token without keys', () => {
+  test('[cloud-t17] refuses partial keys and a session token without keys', () => {
     for (const options of [
       { accessKeyId: 'AK' },
       { secretAccessKey: 'secret' },
@@ -183,7 +183,7 @@ describe('[1.2] providerOf', () => {
     }
   });
 
-  test('[1.2.8] refuses two sources, and an external id with a web identity', () => {
+  test('[cloud-t18] refuses two sources, and an external id with a web identity', () => {
     for (const options of [
       { accessKeyId: 'AK', secretAccessKey: 's', profile: 'dev' },
       { profile: 'dev', webIdentityTokenFile: '/t', roleArn: 'arn' },
@@ -196,7 +196,7 @@ describe('[1.2] providerOf', () => {
     }
   });
 
-  test('[1.2.9] refuses the options of a role without roleArn', () => {
+  test('[cloud-t19] refuses the options of a role without roleArn', () => {
     for (const options of [
       { webIdentityTokenFile: '/t' },
       { roleSessionName: 'svc' },
@@ -210,19 +210,19 @@ describe('[1.2] providerOf', () => {
   });
 });
 
-describe('[1.3] sdkProviderOf and hasSource', () => {
-  test('[1.3.1] gives no provider without a source, so the client keeps its own chain', () => {
+describe('sdkProviderOf and hasSource', () => {
+  test('[cloud-t20] gives no provider without a source, so the client keeps its own chain', () => {
     assert.equal(awsCredentials.hasSource({ region: 'eu-west-1' }), false);
     assert.equal(awsCredentials.sdkProviderOf({ region: 'eu-west-1' }), undefined);
   });
 
-  test('[1.3.2] gives a provider with a source', async () => {
+  test('[cloud-t21] gives a provider with a source', async () => {
     assert.equal(awsCredentials.hasSource({ profile: 'dev' }), true);
     const provider = awsCredentials.sdkProviderOf({ accessKeyId: 'AK', secretAccessKey: 's' });
     assert.equal((await provider?.())?.accessKeyId, 'AK');
   });
 
-  test('[1.3.3] checks the options also without a source', () => {
+  test('[cloud-t22] checks the options also without a source', () => {
     assert.equal(
       testTool.codeOf(() => awsCredentials.sdkProviderOf({ externalId: 'ext' })),
       'leyyo.cloud.aws.missing-role',
@@ -230,7 +230,7 @@ describe('[1.3] sdkProviderOf and hasSource', () => {
   });
 });
 
-describe('[1.4] signerOf', () => {
+describe('signerOf', () => {
   const request = {
     method: 'POST' as const,
     url: 'https://db.cluster.eu-west-1.neptune.amazonaws.com:8182/openCypher',
@@ -239,7 +239,7 @@ describe('[1.4] signerOf', () => {
     isStreamBody: false,
   };
 
-  test('[1.4.1] signs as awsSigV4Signer does with the credentials of the provider', async () => {
+  test('[cloud-t23] signs as awsSigV4Signer does with the credentials of the provider', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
     const keys = { accessKeyId: 'ASIAX', secretAccessKey: 'secret', sessionToken: 'token' };
     const signer = awsCredentials.signerOf({
@@ -256,7 +256,7 @@ describe('[1.4] signerOf', () => {
     assert.equal((expected as Record<string, string>)['X-Amz-Security-Token'], 'token');
   });
 
-  test('[1.4.2] reads the provider once per request and sends no token without one', async () => {
+  test('[cloud-t24] reads the provider once per request and sends no token without one', async () => {
     let count = 0;
     const signer = awsCredentials.signerOf({
       credentials: () => {
@@ -272,7 +272,7 @@ describe('[1.4] signerOf', () => {
     assert.match(headers['Authorization'] ?? '', /^AWS4-HMAC-SHA256 Credential=AKIAX\//);
   });
 
-  test('[1.4.3] refuses a signer without the region or the service', () => {
+  test('[cloud-t25] refuses a signer without the region or the service', () => {
     assert.equal(
       testTool.codeOf(() =>
         awsCredentials.signerOf({

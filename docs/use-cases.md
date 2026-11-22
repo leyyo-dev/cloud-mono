@@ -20,3 +20,99 @@ HTTP calls (Neptune) with `awsSigV4Signer` of `@leyyo/http-signers` on the same 
 **What it brings.** One way to say where a driver's credentials come from, checked the same way
 (half a key pair, two sources, a role option without a role are developer errors), with the
 default chain of the SDK when nothing is set.
+
+**cloud-u5** cloud-t10, cloud-t12, cloud-t13, cloud-t15, cloud-t23
+
+**cloud-e52** cloud-t11, cloud-t14, cloud-t20, cloud-t22
+
+**cloud-d53** cloud-t17, cloud-t18, cloud-t19, cloud-t25
+
+## Azure credentials without secrets in the cluster (2026-11-22)
+
+**Situation.** Velo sends mail from Microsoft 365, keeps files in Blob Storage and documents in
+Cosmos DB. In AKS the pods have a workload identity; one legacy job still uses an app secret,
+another a certificate; on a laptop the developer is signed in with the Azure CLI. Each driver
+asked for its own client id and secret.
+
+**In NestJS.** `@azure/identity` set up by hand in every module, one credential class per case.
+
+**What Leyyo offers.** `azureCredentials.fieldsOf(Base)` of `@leyyo/cloud-azure` gives every Azure
+driver the Entra ID fields under its own prefix (tenant, client id, secret, certificate, federated
+token file, managed identity, authority host). `credentialOf(options)` picks the credential of
+`@azure/identity`, or `DefaultAzureCredential` without a source, and loads it only at the first
+token; `bearerOf(credential, scopes)` is the token provider of a REST client (Microsoft Graph).
+A service's own key (an account key, a connection string) stays the driver's option.
+
+**What it brings.**
+
+- A workload identity, a managed identity or a secret is configuration; the code is the same.
+- A token is kept until five minutes before it expires; concurrent calls share one request.
+
+**cloud-u6** cloud-t28, cloud-t30, cloud-t32, cloud-t33, cloud-t34, cloud-t37
+
+**cloud-e54** cloud-t29, cloud-t31, cloud-t38
+
+**cloud-d55** cloud-t35, cloud-t36, cloud-t39
+
+## Google Cloud credentials: ADC, a key or impersonation (2026-11-22)
+
+**Situation.** Velo keeps exports in BigQuery and files in Cloud Storage. On GKE the pods use
+Workload Identity through Application Default Credentials; a partner's job acts as a service
+account of another project; Gmail sends for a Workspace user through domain-wide delegation.
+
+**In NestJS.** `google-auth-library` set up by hand in every module, the key file path in each.
+
+**What Leyyo offers.** `gcpCredentials.fieldsOf(Base)` of `@leyyo/cloud-gcp` gives every Google
+driver the project, the credentials JSON (a key or Workload Identity Federation) and a service
+account to impersonate. `authOf(options)` answers the `GoogleAuth` for the SDK clients, ADC when
+nothing is set; `bearerOf(auth)` is the token provider of a REST client. `subject` acts for a
+Workspace user with the key of the service account.
+
+**What it brings.**
+
+- ADC, a key and impersonation are configuration; the key's content never shows in an error.
+- Acting for a user with an impersonated account, which has no key to sign with, fails at once.
+
+**cloud-u7** cloud-t42, cloud-t43, cloud-t44, cloud-t45, cloud-t48
+
+**cloud-e56** cloud-t47
+
+**cloud-d57** cloud-t46, cloud-t49
+
+## Credentials that refresh without a thundering herd (2026-11-22)
+
+**Situation.** A hundred requests arrive the moment an assumed role's credentials expire; each
+would ask STS for new ones, and STS throttles the pod.
+
+**In NestJS.** Each SDK client caches its own credentials; a provider written by hand often
+does not.
+
+**What Leyyo offers.** The providers of `@leyyo/cloud-aws` and the bearers of `@leyyo/cloud-azure`
+keep what they got, share one request among concurrent callers, and ask again five minutes before
+the credentials expire. A signer of plain HTTP calls reads its provider once per request.
+
+**What it brings.**
+
+- One call to STS or Entra ID per refresh, not one per request.
+
+**cloud-u8** cloud-t16, cloud-t24, cloud-t37
+
+**cloud-e58** cloud-t38
+
+## One copy of a credential package per process (2026-11-22)
+
+**Situation.** A service depends on two drivers that each bring `@leyyo/cloud-aws`, at different
+versions. Two copies would keep two caches of credentials and two sets of checks.
+
+**In NestJS.** Duplicate packages go unnoticed until two copies behave differently.
+
+**What Leyyo offers.** Each package registers itself on `globalThis` under a shared symbol;
+loading a second copy throws a duplicate-package error with its name.
+
+**What it brings.**
+
+- The duplicate shows at the start, with the package to deduplicate.
+
+**cloud-u9** cloud-t26, cloud-t40, cloud-t50
+
+**cloud-d59** cloud-t27, cloud-t41, cloud-t51

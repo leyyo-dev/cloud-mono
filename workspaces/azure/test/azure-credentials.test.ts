@@ -47,8 +47,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('[1.1] fieldsOf', () => {
-  test('[1.1.1] adds the fields under the prefix of the config, the secrets as secrets', () => {
+describe('fieldsOf', () => {
+  test('[cloud-t28] adds the fields under the prefix of the config, the secrets as secrets', () => {
     vi.stubEnv('FIRST_AZURE_TENANT_ID', 'tenant');
     vi.stubEnv('FIRST_AZURE_CLIENT_ID', 'app');
     vi.stubEnv('FIRST_AZURE_CLIENT_SECRET', 'secret');
@@ -67,13 +67,13 @@ describe('[1.1] fieldsOf', () => {
   });
 });
 
-describe('[1.2] credentialOf', () => {
-  test('[1.2.1] builds nothing until the first token', () => {
+describe('credentialOf', () => {
+  test('[cloud-t29] builds nothing until the first token', () => {
     azureCredentials.credentialOf({});
     assert.equal(built.length, 0);
   });
 
-  test('[1.2.2] a client secret, with the authority host', async () => {
+  test('[cloud-t30] a client secret, with the authority host', async () => {
     const { name, args } = await builtOf(
       azureCredentials.credentialOf({
         tenantId: 't',
@@ -86,7 +86,7 @@ describe('[1.2] credentialOf', () => {
     assert.deepEqual(args, ['t', 'c', 's', { authorityHost: 'https://login.microsoftonline.us' }]);
   });
 
-  test('[1.2.3] a client certificate with its password', async () => {
+  test('[cloud-t31] a client certificate with its password', async () => {
     const { name, args } = await builtOf(
       azureCredentials.credentialOf({
         tenantId: 't',
@@ -104,7 +104,7 @@ describe('[1.2] credentialOf', () => {
     ]);
   });
 
-  test('[1.2.4] a federated token file is the workload identity', async () => {
+  test('[cloud-t32] a federated token file is the workload identity', async () => {
     const { name, args } = await builtOf(
       azureCredentials.credentialOf({ clientId: 'c', federatedTokenFile: '/var/token' }),
     );
@@ -112,7 +112,7 @@ describe('[1.2] credentialOf', () => {
     assert.deepEqual(args, [{ tokenFilePath: '/var/token', clientId: 'c' }]);
   });
 
-  test('[1.2.5] a user-assigned managed identity', async () => {
+  test('[cloud-t33] a user-assigned managed identity', async () => {
     const { name, args } = await builtOf(
       azureCredentials.credentialOf({ managedIdentityClientId: 'mi' }),
     );
@@ -120,7 +120,7 @@ describe('[1.2] credentialOf', () => {
     assert.deepEqual(args, [{ clientId: 'mi' }]);
   });
 
-  test('[1.2.6] the default chain without a source, with the tenant and the client id', async () => {
+  test('[cloud-t34] the default chain without a source, with the tenant and the client id', async () => {
     const { name, args } = await builtOf(
       azureCredentials.credentialOf({ tenantId: 't', clientId: 'c' }),
     );
@@ -129,7 +129,7 @@ describe('[1.2] credentialOf', () => {
     assert.equal(azureCredentials.hasSource({ tenantId: 't', clientId: 'c' }), false);
   });
 
-  test('[1.2.7] refuses two sources', () => {
+  test('[cloud-t35] refuses two sources', () => {
     assert.equal(
       testTool.codeOf(() =>
         azureCredentials.credentialOf({
@@ -143,7 +143,7 @@ describe('[1.2] credentialOf', () => {
     );
   });
 
-  test('[1.2.8] refuses a secret or a certificate without the app, and a password without a certificate', () => {
+  test('[cloud-t36] refuses a secret or a certificate without the app, and a password without a certificate', () => {
     for (const options of [
       { clientSecret: 's', clientId: 'c' },
       { clientCertificatePath: '/c.pem', tenantId: 't' },
@@ -157,8 +157,8 @@ describe('[1.2] credentialOf', () => {
   });
 });
 
-describe('[1.3] bearerOf', () => {
-  test('[1.3.1] keeps the token, shares one request, and asks again 5 minutes before it expires', async () => {
+describe('bearerOf', () => {
+  test('[cloud-t37] keeps the token, shares one request, and asks again 5 minutes before it expires', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
     let calls = 0;
     const credential: TokenCredential = {
@@ -180,7 +180,7 @@ describe('[1.3] bearerOf', () => {
     assert.equal(calls, 2);
   });
 
-  test('[1.3.2] asks again once the refresh time of the token has come', async () => {
+  test('[cloud-t38] asks again once the refresh time of the token has come', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
     let calls = 0;
     const credential: TokenCredential = {
@@ -199,7 +199,7 @@ describe('[1.3] bearerOf', () => {
     assert.equal(await bearer(), 't2');
   });
 
-  test('[1.3.3] refuses no scope, and a credential that gives no token', async () => {
+  test('[cloud-t39] refuses no scope, and a credential that gives no token', async () => {
     const credential: TokenCredential = { getToken: () => Promise.resolve(null) };
     assert.equal(
       testTool.codeOf(() => azureCredentials.bearerOf(credential, [])),

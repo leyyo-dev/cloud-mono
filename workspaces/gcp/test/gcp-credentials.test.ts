@@ -46,8 +46,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('[1.1] fieldsOf', () => {
-  test('[1.1.1] adds the fields under the prefix of the config, the project also from GOOGLE_CLOUD_PROJECT', () => {
+describe('fieldsOf', () => {
+  test('[cloud-t42] adds the fields under the prefix of the config, the project also from GOOGLE_CLOUD_PROJECT', () => {
     vi.stubEnv('GOOGLE_CLOUD_PROJECT', 'velo');
     vi.stubEnv('FIRST_GCP_CREDENTIALS_JSON', KEY);
     vi.stubEnv('FIRST_GCP_IMPERSONATE_SERVICE_ACCOUNT', 'reports@velo.iam.gserviceaccount.com');
@@ -63,8 +63,8 @@ describe('[1.1] fieldsOf', () => {
   });
 });
 
-describe('[1.2] authOf', () => {
-  test('[1.2.1] ADC without a source, with the project and the cloud-platform scope', async () => {
+describe('authOf', () => {
+  test('[cloud-t43] ADC without a source, with the project and the cloud-platform scope', async () => {
     await gcpCredentials.authOf({ projectId: 'velo' });
     assert.deepEqual(built, [
       {
@@ -75,7 +75,7 @@ describe('[1.2] authOf', () => {
     assert.equal(gcpCredentials.hasSource({ projectId: 'velo' }), false);
   });
 
-  test('[1.2.2] the credentials of the JSON, with the scopes of the options', async () => {
+  test('[cloud-t44] the credentials of the JSON, with the scopes of the options', async () => {
     await gcpCredentials.authOf({ credentialsJson: KEY, scopes: ['scope-a'] });
     assert.deepEqual(built, [
       {
@@ -85,7 +85,7 @@ describe('[1.2] authOf', () => {
     ]);
   });
 
-  test('[1.2.3] acts as the service account, with the base credentials as the source', async () => {
+  test('[cloud-t45] acts as the service account, with the base credentials as the source', async () => {
     const auth = await gcpCredentials.authOf({
       projectId: 'velo',
       impersonateServiceAccount: 'reports@velo.iam.gserviceaccount.com',
@@ -105,7 +105,7 @@ describe('[1.2] authOf', () => {
     );
   });
 
-  test('[1.2.4] refuses a JSON that is not an object, without showing it', async () => {
+  test('[cloud-t46] refuses a JSON that is not an object, without showing it', async () => {
     for (const credentialsJson of ['{"private_key": "x"', '[]', 'null']) {
       const error = await testTool.rejectionOf(gcpCredentials.authOf({ credentialsJson }));
       assert.equal((error as { code?: string }).code, 'leyyo.cloud.gcp.invalid-credentials');
@@ -114,8 +114,8 @@ describe('[1.2] authOf', () => {
   });
 });
 
-describe('[1.3] bearerOf', () => {
-  test('[1.3.1] gives the access token of the auth, and refuses none', async () => {
+describe('bearerOf', () => {
+  test('[cloud-t47] gives the access token of the auth, and refuses none', async () => {
     let token: string | null = 'ya29.token';
     const auth = { getAccessToken: () => Promise.resolve(token) } as unknown as GoogleAuth;
     const bearer = gcpCredentials.bearerOf(auth);
@@ -125,8 +125,8 @@ describe('[1.3] bearerOf', () => {
   });
 });
 
-describe('[1.4] subject', () => {
-  test('[1.4.1] acts for the user with the key of the service account', async () => {
+describe('subject', () => {
+  test('[cloud-t48] acts for the user with the key of the service account', async () => {
     await gcpCredentials.authOf({
       credentialsJson: KEY,
       subject: 'orders@velo.example',
@@ -144,7 +144,7 @@ describe('[1.4] subject', () => {
     ]);
   });
 
-  test('[1.4.2] refuses a subject with an impersonated service account', async () => {
+  test('[cloud-t49] refuses a subject with an impersonated service account', async () => {
     const code = await testTool.rejectionCodeOf(
       gcpCredentials.authOf({
         subject: 'orders@velo.example',
