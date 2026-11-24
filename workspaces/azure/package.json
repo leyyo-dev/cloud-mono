@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/cloud-azure",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Azure credentials of the Leyyo platform for Node.js: one Entra ID config (client secret, certificate, workload and managed identity) for every Azure driver, resolved by @azure/identity, and a bearer token for REST calls",
   "keywords": [
     "leyyo",
@@ -11,13 +11,13 @@
     "x-be-component",
     "x-mr-child"
   ],
-  "homepage": "https://github.com/leyyonet/cloud-mono#readme",
+  "homepage": "https://github.com/leyyo-dev/cloud-mono#readme",
   "bugs": {
-    "url": "https://github.com/leyyonet/cloud-mono/issues"
+    "url": "https://github.com/leyyo-dev/cloud-mono/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leyyonet/cloud-mono.git",
+    "url": "git+https://github.com/leyyo-dev/cloud-mono.git",
     "directory": "workspaces/azure"
   },
   "license": "ISC",
