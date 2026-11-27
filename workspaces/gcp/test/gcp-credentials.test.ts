@@ -8,25 +8,34 @@ import { gcpCredentials } from '@leyyo/cloud-gcp';
 /** What the mocked classes of google-auth-library were built with. */
 const built: { name: string; options: Record<string, unknown> }[] = [];
 
-vi.mock('google-auth-library', () => ({
-  GoogleAuth: class {
-    readonly options: Record<string, unknown>;
-    constructor(options: Record<string, unknown>) {
-      this.options = options;
-      built.push({ name: 'GoogleAuth', options });
-    }
-    getClient(): Promise<string> {
-      return Promise.resolve('source-client');
-    }
-  },
-  Impersonated: class {
-    readonly options: Record<string, unknown>;
-    constructor(options: Record<string, unknown>) {
-      this.options = options;
-      built.push({ name: 'Impersonated', options });
-    }
-  },
-}));
+/** Whether the mocked google-auth-library was loaded (its factory runs on the first import). */
+const library = vi.hoisted(() => ({ isLoaded: false }));
+
+vi.mock('google-auth-library', () => {
+  library.isLoaded = true;
+  return {
+    GoogleAuth: class {
+      readonly options: Record<string, unknown>;
+      constructor(options: Record<string, unknown>) {
+        this.options = options;
+        built.push({ name: 'GoogleAuth', options });
+      }
+      getClient(): Promise<string> {
+        return Promise.resolve('source-client');
+      }
+    },
+    Impersonated: class {
+      readonly options: Record<string, unknown>;
+      constructor(options: Record<string, unknown>) {
+        this.options = options;
+        built.push({ name: 'Impersonated', options });
+      }
+    },
+  };
+});
+
+/** Whether importing the package (the static import above) loaded google-auth-library. */
+const isLoadedAtImport = library.isLoaded;
 
 class Base {
   @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
@@ -73,6 +82,13 @@ describe('authOf', () => {
       },
     ]);
     assert.equal(gcpCredentials.hasSource({ projectId: 'velo' }), false);
+  });
+
+  test('[cloud-t62] importing the package loads no google-auth-library; the first authOf does', async () => {
+    // A driver that opens on first use (dsr.3.8) imports this package at start.
+    assert.equal(isLoadedAtImport, false);
+    await gcpCredentials.authOf({});
+    assert.equal(library.isLoaded, true);
   });
 
   test('[cloud-t44] the credentials of the JSON, with the scopes of the options', async () => {

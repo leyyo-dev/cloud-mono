@@ -10,8 +10,11 @@ import { awsCredentials } from '@leyyo/cloud-aws';
 const calls: { name: string; init: unknown }[] = [];
 let reads = 0;
 let nextIdentity: AwsCredentialIdentity = { accessKeyId: 'AKCHAIN', secretAccessKey: 'chain' };
+/** Whether the mocked `@aws-sdk/credential-providers` was loaded (its factory runs on the first import). */
+const sdk = vi.hoisted(() => ({ isLoaded: false }));
 
 vi.mock('@aws-sdk/credential-providers', () => {
+  sdk.isLoaded = true;
   const provider = (name: string) => (init: unknown) => {
     calls.push({ name, init });
     return () => {
@@ -25,6 +28,9 @@ vi.mock('@aws-sdk/credential-providers', () => {
     fromTokenFile: provider('fromTokenFile'),
   };
 });
+
+/** Whether importing the package (the static import above) loaded the SDK's providers. */
+const isLoadedAtImport = sdk.isLoaded;
 
 class Base {
   @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
@@ -97,6 +103,13 @@ describe('providerOf', () => {
       { name: 'fromNodeProviderChain', init: {} },
       { name: 'fromNodeProviderChain', init: { profile: 'dev' } },
     ]);
+  });
+
+  test('[cloud-t61] importing the package loads no SDK; the first read of a provider does', async () => {
+    // A driver that opens on first use (dsr.3.8) imports this package at start.
+    assert.equal(isLoadedAtImport, false);
+    await awsCredentials.providerOf({})();
+    assert.equal(sdk.isLoaded, true);
   });
 
   test('[cloud-t13] assumes a role with the keys, the session name, the external id and the region', async () => {

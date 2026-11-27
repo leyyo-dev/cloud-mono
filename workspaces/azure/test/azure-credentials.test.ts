@@ -7,8 +7,11 @@ import { azureCredentials } from '@leyyo/cloud-azure';
 
 /** What the mocked credentials of `@azure/identity` were built with. */
 const built: { name: string; args: unknown[] }[] = [];
+/** Whether the mocked `@azure/identity` was loaded (its factory runs on the first import). */
+const identity = vi.hoisted(() => ({ isLoaded: false }));
 
 vi.mock('@azure/identity', () => {
+  identity.isLoaded = true;
   const credential = (name: string) =>
     class {
       constructor(...args: unknown[]) {
@@ -26,6 +29,9 @@ vi.mock('@azure/identity', () => {
     DefaultAzureCredential: credential('DefaultAzureCredential'),
   };
 });
+
+/** Whether importing the package (the static import above) loaded `@azure/identity`. */
+const isLoadedAtImport = identity.isLoaded;
 
 class Base {
   @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
@@ -69,6 +75,9 @@ describe('fieldsOf', () => {
 
 describe('credentialOf', () => {
   test('[cloud-t29] builds nothing until the first token', () => {
+    // Importing the package loads no @azure/identity either: a driver that opens on first use
+    // (dsr.3.8) imports this package at start.
+    assert.equal(isLoadedAtImport, false);
     azureCredentials.credentialOf({});
     assert.equal(built.length, 0);
   });

@@ -25,7 +25,10 @@ package's `src/namespace.ts` (`FQN.of('X')`, prefix `leyyo.cloud.{cloud}`), made
   it registers no area and no connection.
 - It never resolves credentials itself: the cloud's own library does (`@aws-sdk/credential-providers`,
   `@azure/identity`, `google-auth-library`), as the package's own dependency, loaded on the first
-  read so a driver that never reads credentials never loads it.
+  read so a driver that never reads credentials never loads it. The library is imported only with
+  `import type` and `await import(...)`, never as a value at the top of a module, and never
+  re-exported, so a driver that opens on first use (the leyyo `dsr.3.8` rule) loads nothing when
+  it imports this package; `[cloud-t29]`, `[cloud-t61]` and `[cloud-t62]` check it.
 - Its config fields come as a mixin (`awsCredentials.fieldsOf(Base)`), so a driver's config class
   keeps its own base class and reads the fields under its own prefix.
 - Mistakes of the caller are `DeveloperError`s with a key under the package:
