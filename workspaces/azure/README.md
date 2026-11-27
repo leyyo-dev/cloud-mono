@@ -33,7 +33,9 @@
 The Entra ID (Azure AD) credentials of every Leyyo Azure driver (broker, bucket, search, document,
 widecolumn, email, ...): one set of config fields, a `TokenCredential` of `@azure/identity` built
 from them for the SDK clients, and a bearer token for REST calls (Microsoft Graph). It never gets
-tokens itself: `@azure/identity` does, loaded only on the first token.
+tokens itself: `@azure/identity` does, loaded only on the first token. Importing the package
+loads no Azure library, so a driver that opens on first use pays for `@azure/identity` only on
+its first call.
 
 The keys of a service (a storage account key or connection string, a Cosmos DB key, a Search
 admin key, a Service Bus SAS, an ACS access key) stay the driver's own options: each service reads

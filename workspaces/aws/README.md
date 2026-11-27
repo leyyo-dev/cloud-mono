@@ -28,6 +28,9 @@ The AWS credentials of every Leyyo AWS driver (broker, bucket, columnar, documen
 queue, vector, email, sms): one set of config fields, a credential provider of the AWS SDK built
 from them, and an AWS SigV4 signer of `@leyyo/http-signers` on that provider. It never resolves
 credentials itself: `@aws-sdk/credential-providers` does, loaded only on the first read.
+Importing the package loads no AWS library: the providers load on the first credential read and
+`@leyyo/http-signers` on the first signed request, so a driver that opens on first use pays for
+them only on its first call.
 
 ## Config fields
 

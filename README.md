@@ -26,7 +26,8 @@ Each package is a config and a resolver of one cloud's credentials, not a provid
 the drivers of the other monorepos (broker, bucket, columnar, document, graphdb, llm, queue,
 vector, email, sms, ...) take their credential fields and hand the resolved credentials to their
 own SDKs or to the signers of `@leyyo/http-signers`. There is no base package: the clouds share no
-code.
+code. Importing a package loads no cloud library: each loads its cloud's library on the first
+credential read, token or signed request.
 
 Workspaces (each versions on its own):
 

@@ -12,6 +12,11 @@ The packages are not providers (`prv`): they register no area and hold no connec
 extends its config class with the package's fields, resolves them when it opens, and gives the
 result to its own SDK client or to a signer of `@leyyo/http-signers`.
 
+Importing a package loads no cloud library (cloud-60): each library is imported only with
+`import type` and `await import(...)`, never as a value at the top of a module, so a driver that
+opens on first use (`dsr.3.8`) loads it only on its first call. `[cloud-t29]`, `[cloud-t61]` and
+`[cloud-t62]` check it.
+
 ## @leyyo/cloud-aws
 
 - `awsCredentials.fieldsOf(Base)`: a mixin with `region` (alias `AWS_REGION`), `accessKeyId`,
@@ -76,7 +81,8 @@ later. server-mono/azure (Azure Functions) reads no credentials.
 - `authOf(options)` is async (decided 2026-11-22): impersonation needs the source client, which ADC
   finds asynchronously, and every driver builds its client in an async `open()`. It gives a
   `GoogleAuth` for the `authClient` option of the SDK clients: the JSON's credentials or ADC,
-  wrapped in `Impersonated` when a service account is to be acted as.
+  wrapped in `Impersonated` when a service account is to be acted as. `google-auth-library` is
+  loaded on the first call.
 - `bearerOf(auth)`: the `tokenProvider` of an `HttpClient`; `google-auth-library` keeps and
   refreshes the token.
 - `subject` (decided 2026-11-22, for Gmail): the Workspace user of domain-wide delegation, in

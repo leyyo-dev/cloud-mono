@@ -116,3 +116,27 @@ loading a second copy throws a duplicate-package error with its name.
 **cloud-u9** cloud-t26, cloud-t40, cloud-t50
 
 **cloud-d59** cloud-t27, cloud-t41, cloud-t51
+
+## A service that never signs a request never loads the AWS SDK (2026-11-27)
+
+**Situation.** Velo's report service has a Neptune driver for one nightly job and a Bedrock driver
+for a rarely used summary; both depend on `@leyyo/cloud-aws`. Most pods never run either, yet each
+pod would load the AWS credential providers and the SigV4 signers at start just because the
+drivers import the package. The same holds for an Azure or a Google Cloud driver that is never
+called.
+
+**In NestJS.** A module that imports an SDK at the top of a file loads it when the application
+starts, whether a request ever needs it or not.
+
+**What Leyyo offers.** Importing `@leyyo/cloud-aws`, `@leyyo/cloud-azure` or `@leyyo/cloud-gcp`
+loads no cloud library. The AWS SDK's providers load on the first credential read and
+`@leyyo/http-signers` on the first signed request; `@azure/identity` on the first token;
+`google-auth-library` on the first `authOf`. A driver that opens on first use pays for them only
+on its first call.
+
+**What it brings.**
+
+- A pod that never calls the driver never loads the cloud's library: a faster start and less memory.
+- The cost moves to the first call, the only one that needs it.
+
+**cloud-u63** cloud-t61, cloud-t62

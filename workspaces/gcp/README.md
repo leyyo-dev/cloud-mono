@@ -29,7 +29,9 @@
 The credentials of every Leyyo Google Cloud driver (bucket, columnar, widecolumn, document,
 newsql, broker, llm, email, ...): one set of config fields, a `GoogleAuth` of
 `google-auth-library` built from them for the SDK clients (`authClient`), and an access token for
-REST calls. It never gets tokens itself: `google-auth-library` does, loaded on the first call.
+REST calls. It never gets tokens itself: `google-auth-library` does, loaded on the first
+`authOf`. Importing the package loads no Google library, so a driver that opens on first use pays
+for it only on its first call.
 
 The API key of a service (Gemini) stays the driver's own option.
 
