@@ -1,12 +1,13 @@
 {
   "name": "@leyyo/cloud-gcp",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Google Cloud credentials of the Leyyo platform for Node.js: one config (project, key or federation JSON, impersonation) for every Google Cloud driver, resolved by google-auth-library, and an access token for REST calls",
   "keywords": [
     "leyyo",
     "gcp",
     "google-cloud",
     "credentials",
+    "stable",
     "typescript",
     "x-be-component",
     "x-mr-child"
