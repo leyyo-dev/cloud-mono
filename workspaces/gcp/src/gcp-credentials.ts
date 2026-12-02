@@ -1,4 +1,4 @@
-import { Alias, DeveloperError, Field, Sealed, Secret } from '@leyyo/core';
+import { Alias, DeveloperError, Field, Sealed, Secret, transportPolicy } from '@leyyo/core';
 import type { GoogleAuth, GoogleAuthOptions } from 'google-auth-library';
 import type {
   GcpBearerProvider,
@@ -10,6 +10,14 @@ import type {
 
 /** The scope of the tokens when the options give none: every Google Cloud API. */
 const CLOUD_PLATFORM = 'https://www.googleapis.com/auth/cloud-platform';
+
+/** The keys of a credentials JSON that name where a token is asked for. */
+const TOKEN_KEYS: readonly string[] = [
+  'token_uri',
+  'token_url',
+  'token_info_url',
+  'service_account_impersonation_url',
+];
 
 class GcpCredentialsImpl implements GcpCredentials {
   fieldsOf<B extends GcpCredentialsBase>(base: B): GcpCredentialsFieldsClass<B> {
@@ -43,6 +51,7 @@ class GcpCredentialsImpl implements GcpCredentials {
       );
     }
     const credentials = this._parse(options.credentialsJson);
+    this._checkTransport(credentials);
     const scopes = options.scopes === undefined ? [CLOUD_PLATFORM] : [...options.scopes];
     const { GoogleAuth: Auth, Impersonated } = await import('google-auth-library');
     const project = projectId === undefined ? {} : { projectId };
@@ -78,6 +87,30 @@ class GcpCredentialsImpl implements GcpCredentials {
       }
       return token;
     };
+  }
+
+  /**
+   * Reports the token addresses of a credentials JSON to the transport policy of `@leyyo/core`
+   * (common-1660): a signed assertion or a subject token goes there, so it is `https` off loopback,
+   * with no exception of its own (only the trusted network of the deployment). The
+   * `credential_source` of an external account (a metadata server of the platform) is not checked.
+   * @throws {DeveloperError} `leyyo.core.transport.refused`, `leyyo.core.transport.no-reason`.
+   */
+  private _checkTransport(credentials: GoogleAuthOptions['credentials']): void {
+    const json = (credentials ?? {}) as Readonly<Record<string, unknown>>;
+    for (const key of TOKEN_KEYS) {
+      const address = json[key];
+      if (typeof address === 'string' && address !== '') {
+        transportPolicy.check({
+          kind: 'gcp-auth',
+          name: key.replace(/_/g, '-'),
+          address,
+          tls: /^https:/i.test(address) ? 'verified' : 'none',
+          hasCredentials: true,
+          setting: `the ${key} of the Google Cloud credentials JSON (<PREFIX>_CREDENTIALS_JSON)`,
+        });
+      }
+    }
   }
 
   /**

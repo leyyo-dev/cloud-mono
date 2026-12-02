@@ -1,6 +1,6 @@
 import { afterEach, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { Config, config, envSource, Field } from '@leyyo/core';
+import { Config, config, envSource, Field, transportPolicy } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
 import type { AccessToken, TokenCredential } from '@azure/core-auth';
 import { azureCredentials } from '@leyyo/cloud-azure';
@@ -49,6 +49,7 @@ const builtOf = async (credential: TokenCredential): Promise<{ name: string; arg
 afterEach(() => {
   built.length = 0;
   config.$testReset();
+  transportPolicy.$testReset();
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
@@ -218,5 +219,39 @@ describe('bearerOf', () => {
       await testTool.rejectionCodeOf(azureCredentials.bearerOf(credential, 'scope/.default')()),
       'leyyo.cloud.azure.no-token',
     );
+  });
+});
+
+describe('transport policy (common-1660)', () => {
+  const secret = { tenantId: 'tenant', clientId: 'client', clientSecret: 'secret' };
+
+  test('[cloud-t64] a plain authorityHost off loopback is refused in production; https and loopback go', () => {
+    config.load({ sources: [testTool.source({ DEPLOY_ENV: 'production' })] });
+    assert.equal(
+      testTool.codeOf(() =>
+        azureCredentials.credentialOf({ ...secret, authorityHost: 'http://login.velo.example' }),
+      ),
+      'leyyo.core.transport.refused',
+    );
+    azureCredentials.credentialOf({ ...secret, authorityHost: 'https://login.velo.example' });
+    azureCredentials.credentialOf({ ...secret, authorityHost: 'http://127.0.0.1:8080' });
+    testMatch.same(transportPolicy.exceptions(), []);
+  });
+
+  test('[cloud-t65] the trusted network of the deployment lets a plain authorityHost through, listed', () => {
+    config.load({
+      sources: [
+        testTool.source({
+          DEPLOY_ENV: 'production',
+          TRANSPORT_TRUSTED_HOSTS: '*.svc',
+          TRANSPORT_TRUSTED_REASON: 'mTLS by the mesh',
+        }),
+      ],
+    });
+    azureCredentials.credentialOf({ ...secret, authorityHost: 'http://login.identity.svc' });
+    testMatch.like(transportPolicy.exceptions(), [
+      { kind: 'azure-identity', trustedHost: '*.svc', reason: 'mTLS by the mesh' },
+    ]);
+    assert.equal(transportPolicy.exceptions().length, 1);
   });
 });

@@ -1,4 +1,4 @@
-import { DeveloperError, Field, Sealed, Secret } from '@leyyo/core';
+import { DeveloperError, Field, Sealed, Secret, transportPolicy } from '@leyyo/core';
 import type { AccessToken, GetTokenOptions, TokenCredential } from '@azure/core-auth';
 import type * as azureIdentity from '@azure/identity';
 import type {
@@ -41,6 +41,19 @@ class AzureCredentialsImpl implements AzureCredentials {
   credentialOf(options: AzureCredentialsOptions): TokenCredential {
     this._check(options);
     const { tenantId, clientId, authorityHost } = options;
+    if (authorityHost !== undefined) {
+      // The secret, the certificate's assertion or the federated token go there (common-1660):
+      // https off loopback, with no exception of its own; only the trusted network of the
+      // deployment lets a plain one through.
+      transportPolicy.check({
+        kind: 'azure-identity',
+        name: 'credentials',
+        address: authorityHost,
+        tls: /^https:/i.test(authorityHost) ? 'verified' : 'none',
+        hasCredentials: true,
+        setting: 'the authorityHost of the Azure credentials (<PREFIX>_AUTHORITY_HOST)',
+      });
+    }
     const host = authorityHost === undefined ? {} : { authorityHost };
     const {
       clientSecret,

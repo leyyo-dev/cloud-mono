@@ -75,6 +75,12 @@ a secret or a certificate without `tenantId` and `clientId`, and a certificate p
 certificate are `DeveloperError`s (`leyyo.cloud.azure.conflicting-credentials`,
 `.partial-credentials`).
 
+Since 2026-12-02 (common-1660) an `authorityHost` off loopback is `https` only: a plain `http://`
+one is refused by the transport policy of `@leyyo/core` when the credential is made
+(`leyyo.core.transport.refused`), as the client secret, the certificate's assertion or the
+federated token go there. It takes no `insecure` of its own; only the trusted network of the
+deployment (`TRANSPORT_TRUSTED_HOSTS` with `TRANSPORT_TRUSTED_REASON`) lets a plain one through.
+
 ## Credentials and bearer tokens
 
 ```ts

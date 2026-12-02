@@ -65,6 +65,14 @@ JSON or ADC) need `roles/iam.serviceAccountTokenCreator` on that account. The sc
 `cloud-platform` unless the options give others in code. A JSON that is not an object is
 `leyyo.cloud.gcp.invalid-credentials` (the error never shows it).
 
+Since 2026-12-02 (common-1660) the token addresses of a credentials JSON (`token_uri` of a service
+account key, `token_url`, `token_info_url` and `service_account_impersonation_url` of an external
+account) are `https` only off loopback: a plain `http://` one is refused by the transport policy of
+`@leyyo/core` in `authOf` (`leyyo.core.transport.refused`), as a signed assertion or a subject
+token goes there. They take no `insecure` of their own; only the trusted network of the deployment
+(`TRANSPORT_TRUSTED_HOSTS` with `TRANSPORT_TRUSTED_REASON`) lets a plain one through. The
+`credential_source` of an external account (the platform's metadata server) is not checked.
+
 ## Acting for a Workspace user
 
 `subject` (in code) is the Google Workspace user a service account acts for, through domain-wide

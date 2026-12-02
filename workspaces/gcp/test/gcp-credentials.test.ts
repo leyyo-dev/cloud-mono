@@ -1,6 +1,6 @@
 import { afterEach, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { Config, config, envSource, Field } from '@leyyo/core';
+import { Config, config, envSource, Field, transportPolicy } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
 import type { GoogleAuth } from 'google-auth-library';
 import { gcpCredentials } from '@leyyo/cloud-gcp';
@@ -52,6 +52,7 @@ const KEY = JSON.stringify({
 afterEach(() => {
   built.length = 0;
   config.$testReset();
+  transportPolicy.$testReset();
   vi.unstubAllEnvs();
 });
 
@@ -169,5 +170,48 @@ describe('subject', () => {
     );
     assert.equal(code, 'leyyo.cloud.gcp.subject-with-impersonation');
     assert.equal(built.length, 0);
+  });
+});
+
+describe('transport policy (common-1660)', () => {
+  /** A key whose token address is `tokenUri`. */
+  const keyOf = (tokenUri: string): string =>
+    JSON.stringify({
+      type: 'service_account',
+      client_email: 'sa@p.iam.gserviceaccount.com',
+      token_uri: tokenUri,
+    });
+
+  test('[cloud-t66] a plain token_uri off loopback is refused in production; https and loopback go', async () => {
+    config.load({ sources: [testTool.source({ DEPLOY_ENV: 'production' })] });
+    const error = await testTool.rejectionOf(
+      gcpCredentials.authOf({ credentialsJson: keyOf('http://oauth2.velo.example/token') }),
+    );
+    assert.equal((error as { code?: unknown }).code, 'leyyo.core.transport.refused');
+    await gcpCredentials.authOf({ credentialsJson: keyOf('https://oauth2.googleapis.com/token') });
+    await gcpCredentials.authOf({ credentialsJson: keyOf('http://127.0.0.1:8080/token') });
+    testMatch.same(transportPolicy.exceptions(), []);
+  });
+
+  test('[cloud-t67] the trusted network of the deployment lets a plain token_url through, listed', async () => {
+    config.load({
+      sources: [
+        testTool.source({
+          DEPLOY_ENV: 'production',
+          TRANSPORT_TRUSTED_HOSTS: '*.svc',
+          TRANSPORT_TRUSTED_REASON: 'mTLS by the mesh',
+        }),
+      ],
+    });
+    await gcpCredentials.authOf({
+      credentialsJson: JSON.stringify({
+        type: 'external_account',
+        token_url: 'http://sts.auth.svc/token',
+      }),
+    });
+    testMatch.like(transportPolicy.exceptions(), [
+      { kind: 'gcp-auth', name: 'token-url', trustedHost: '*.svc', reason: 'mTLS by the mesh' },
+    ]);
+    assert.equal(transportPolicy.exceptions().length, 1);
   });
 });
