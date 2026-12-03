@@ -36,7 +36,7 @@ Stability: stable — follows semantic versioning from 1.0.
 The Entra ID (Azure AD) credentials of every Leyyo Azure driver (broker, bucket, search, document,
 widecolumn, email, ...): one set of config fields, a `TokenCredential` of `@azure/identity` built
 from them for the SDK clients, and a bearer token for REST calls (Microsoft Graph). It never gets
-tokens itself: `@azure/identity` does, loaded only on the first token. Importing the package
+tokens itself: `@azure/identity` does, loaded only on the first token (cloud-t29, cloud-t34). Importing the package
 loads no Azure library, so a driver that opens on first use pays for `@azure/identity` only on
 its first call.
 

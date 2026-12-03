@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/cloud-aws",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "AWS credentials of the Leyyo platform for Node.js: one config of keys, profile, assumed role and web identity for every AWS driver, resolved by the AWS SDK's providers, and a SigV4 signer on them",
   "keywords": [
     "leyyo",

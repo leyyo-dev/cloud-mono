@@ -33,7 +33,7 @@ The credentials of every Leyyo Google Cloud driver (bucket, columnar, widecolumn
 newsql, broker, llm, email, ...): one set of config fields, a `GoogleAuth` of
 `google-auth-library` built from them for the SDK clients (`authClient`), and an access token for
 REST calls. It never gets tokens itself: `google-auth-library` does, loaded on the first
-`authOf`. Importing the package loads no Google library, so a driver that opens on first use pays
+`authOf` (cloud-t43, cloud-t62). Importing the package loads no Google library, so a driver that opens on first use pays
 for it only on its first call.
 
 The API key of a service (Gemini) stays the driver's own option.
@@ -63,7 +63,7 @@ There is no key file option: `google-auth-library` deprecates `keyFilename`, ADC
 file's content in `credentialsJson`. With `impersonateServiceAccount` the base credentials (the
 JSON or ADC) need `roles/iam.serviceAccountTokenCreator` on that account. The scopes are
 `cloud-platform` unless the options give others in code. A JSON that is not an object is
-`leyyo.cloud.gcp.invalid-credentials` (the error never shows it).
+`leyyo.cloud.gcp.invalid-credentials` (the error never shows it; cloud-t46).
 
 Since 2026-12-02 (common-1660) the token addresses of a credentials JSON (`token_uri` of a service
 account key, `token_url`, `token_info_url` and `service_account_impersonation_url` of an external
@@ -79,7 +79,7 @@ token goes there. They take no `insecure` of their own; only the trusted network
 delegation: Gmail sends as that mailbox. It needs a service account key (`credentialsJson` or the
 file of `GOOGLE_APPLICATION_CREDENTIALS`) whose client id is allowed the scopes in the Admin
 console, and never goes with `impersonateServiceAccount`
-(`leyyo.cloud.gcp.subject-with-impersonation`).
+(`leyyo.cloud.gcp.subject-with-impersonation`, cloud-t49).
 
 ```ts
 const auth = await gcpCredentials.authOf({
