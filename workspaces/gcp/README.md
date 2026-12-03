@@ -46,7 +46,8 @@ import { gcpCredentials } from '@leyyo/cloud-gcp';
 
 @Config(BUCKET_GCS_CONFIG, { prefix: 'BUCKET_GCS', onDemand: true })
 export class BucketGcsConfig extends gcpCredentials.fieldsOf(BucketCommonConfig) {
-  @Field('leyyo.core.PlainText | undefined') apiEndpoint: string | undefined;
+  @Field('leyyo.core.PlainText | undefined')
+  apiEndpoint: string | undefined;
 }
 ```
 

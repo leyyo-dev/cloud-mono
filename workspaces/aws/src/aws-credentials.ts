@@ -19,19 +19,37 @@ const REFRESH_MARGIN_MS = 300_000;
 class AwsCredentialsImpl implements AwsCredentials {
   fieldsOf<B extends AwsCredentialsBase>(base: B): AwsCredentialsFieldsClass<B> {
     abstract class AwsCredentialsFieldsOf extends base {
-      @Field('leyyo.core.PlainText | undefined') @Alias('AWS_REGION') @Sealed() region:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() accessKeyId:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() secretAccessKey:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() sessionToken:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() profile: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() roleArn: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() roleSessionName: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() externalId: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() webIdentityTokenFile: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Alias('AWS_REGION')
+      @Sealed()
+      region: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Secret()
+      @Sealed()
+      accessKeyId: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Secret()
+      @Sealed()
+      secretAccessKey: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Secret()
+      @Sealed()
+      sessionToken: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      profile: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      roleArn: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      roleSessionName: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      externalId: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      webIdentityTokenFile: string | undefined;
     }
     return AwsCredentialsFieldsOf;
   }

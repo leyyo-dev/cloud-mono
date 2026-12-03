@@ -18,18 +18,32 @@ const REFRESH_MARGIN_MS = 300_000;
 class AzureCredentialsImpl implements AzureCredentials {
   fieldsOf<B extends AzureCredentialsBase>(base: B): AzureCredentialsFieldsClass<B> {
     abstract class AzureCredentialsFieldsOf extends base {
-      @Field('leyyo.core.PlainText | undefined') @Sealed() tenantId: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() clientId: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() clientSecret:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() clientCertificatePath:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() clientCertificatePassword:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() federatedTokenFile: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() managedIdentityClientId:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() authorityHost: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      tenantId: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      clientId: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Secret()
+      @Sealed()
+      clientSecret: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      clientCertificatePath: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Secret()
+      @Sealed()
+      clientCertificatePassword: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      federatedTokenFile: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      managedIdentityClientId: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      authorityHost: string | undefined;
     }
     return AzureCredentialsFieldsOf;
   }

@@ -46,7 +46,8 @@ import { awsCredentials } from '@leyyo/cloud-aws';
 
 @Config(QUEUE_AWS_CONFIG, { prefix: 'QUEUE_AWS', onDemand: true })
 export class QueueAwsConfig extends awsCredentials.fieldsOf(Object) implements QueueAwsOptions {
-  @Field('leyyo.core.PlainText | undefined') endpoint: string | undefined;
+  @Field('leyyo.core.PlainText | undefined')
+  endpoint: string | undefined;
 }
 ```
 

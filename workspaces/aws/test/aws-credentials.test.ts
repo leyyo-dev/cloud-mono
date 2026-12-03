@@ -33,12 +33,14 @@ vi.mock('@aws-sdk/credential-providers', () => {
 const isLoadedAtImport = sdk.isLoaded;
 
 class Base {
-  @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
+  @Field('leyyo.core.Integer | undefined')
+  timeoutMs: number | undefined;
 }
 
 @Config('leyyo.cloud.aws.test.FirstConfig', { prefix: 'FIRST_AWS', onDemand: true })
 class FirstConfig extends awsCredentials.fieldsOf(Base) {
-  @Field('leyyo.core.PlainText | undefined') endpoint: string | undefined;
+  @Field('leyyo.core.PlainText | undefined')
+  endpoint: string | undefined;
 }
 
 @Config('leyyo.cloud.aws.test.SecondConfig', { prefix: 'SECOND_AWS', onDemand: true })

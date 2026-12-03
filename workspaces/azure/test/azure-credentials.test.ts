@@ -34,7 +34,8 @@ vi.mock('@azure/identity', () => {
 const isLoadedAtImport = identity.isLoaded;
 
 class Base {
-  @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
+  @Field('leyyo.core.Integer | undefined')
+  timeoutMs: number | undefined;
 }
 
 @Config('leyyo.cloud.azure.test.FirstConfig', { prefix: 'FIRST_AZURE', onDemand: true })

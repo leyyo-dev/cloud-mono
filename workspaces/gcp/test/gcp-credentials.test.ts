@@ -38,7 +38,8 @@ vi.mock('google-auth-library', () => {
 const isLoadedAtImport = library.isLoaded;
 
 class Base {
-  @Field('leyyo.core.Integer | undefined') timeoutMs: number | undefined;
+  @Field('leyyo.core.Integer | undefined')
+  timeoutMs: number | undefined;
 }
 
 @Config('leyyo.cloud.gcp.test.FirstConfig', { prefix: 'FIRST_GCP', onDemand: true })

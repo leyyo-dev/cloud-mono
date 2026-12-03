@@ -26,10 +26,13 @@ class GcpCredentialsImpl implements GcpCredentials {
       @Alias('GOOGLE_CLOUD_PROJECT')
       @Sealed()
       projectId: string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Secret() @Sealed() credentialsJson:
-        string | undefined;
-      @Field('leyyo.core.PlainText | undefined') @Sealed() impersonateServiceAccount:
-        string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Secret()
+      @Sealed()
+      credentialsJson: string | undefined;
+      @Field('leyyo.core.PlainText | undefined')
+      @Sealed()
+      impersonateServiceAccount: string | undefined;
     }
     return GcpCredentialsFieldsOf;
   }

@@ -52,7 +52,8 @@ import { azureCredentials } from '@leyyo/cloud-azure';
 
 @Config(SEARCH_AZURE_CONFIG, { prefix: 'SEARCH_AZURE', onDemand: true })
 export class SearchAzureConfig extends azureCredentials.fieldsOf(Object) {
-  @Field('leyyo.core.PlainText') endpoint!: string;
+  @Field('leyyo.core.PlainText')
+  endpoint!: string;
 }
 ```
 
