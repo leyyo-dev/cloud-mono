@@ -81,7 +81,15 @@ new SQSClient({ region, credentials: awsCredentials.sdkProviderOf(options) });
 ```
 
 The provider keeps the credentials until five minutes before they expire, and the calls that
-wait for a read share it.
+wait for a read share it. **Behaviour change (2026-12-25):** a read may take 30 seconds;
+then its calls fail with `ServiceUnavailableError` (`op: 'credentials-timeout'`) and the next one reads
+again. Before, an STS that never answered held every call.
+
+**Behaviour change (2026-12-25):** when that early read fails, or takes longer than 2 seconds, the calls
+go on with the current credentials until they expire, with a warning; the next try is 30 seconds later
+(cloud-t74). Before, they failed although they were still valid. A call with a time limit waits at most
+a quarter of it: the time left of the incoming call (`callDeadline`), and for `signerOf` the
+`timeoutMs` of the request, when `@leyyo/http` gives it (cloud-t80). An SDK client does not say its limit.
 
 ## Signing plain HTTP calls
 

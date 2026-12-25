@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/cloud-aws",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "AWS credentials of the Leyyo platform for Node.js: one config of keys, profile, assumed role and web identity for every AWS driver, resolved by the AWS SDK's providers, and a SigV4 signer on them",
   "keywords": [
     "leyyo",
@@ -34,7 +34,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=24"
@@ -61,7 +62,7 @@
   },
   "peerDependencies": {
     "@leyyo/core": "^2.0.140",
-    "@leyyo/http": "^2.0.23",
+    "@leyyo/http": "^2.0.70",
     "@leyyo/http-signers": "^0.1.0"
   },
   "peerDependenciesMeta": {
@@ -74,7 +75,7 @@
   },
   "devDependencies": {
     "@leyyo/core": "^2.0.140",
-    "@leyyo/http": "^2.0.23",
+    "@leyyo/http": "^2.0.70",
     "@leyyo/http-signers": "^0.1.0"
   }
 }

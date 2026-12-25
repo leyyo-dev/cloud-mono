@@ -1,6 +1,13 @@
-import { afterEach, describe, test, vi } from 'vitest';
+import { afterEach, describe, onTestFinished, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { Config, config, envSource, Field, transportPolicy } from '@leyyo/core';
+import {
+  Config,
+  config,
+  envSource,
+  Field,
+  ServiceUnavailableError,
+  transportPolicy,
+} from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
 import type { GoogleAuth } from 'google-auth-library';
 import { gcpCredentials } from '@leyyo/cloud-gcp';
@@ -36,6 +43,9 @@ vi.mock('google-auth-library', () => {
 
 /** Whether importing the package (the static import above) loaded google-auth-library. */
 const isLoadedAtImport = library.isLoaded;
+
+/** How the clients of google-auth-library renew (cloud-t81). */
+const RENEWAL = { eagerRefreshThresholdMillis: 60_000, forceRefreshOnFailure: true };
 
 class Base {
   @Field('leyyo.core.Integer | undefined')
@@ -80,7 +90,11 @@ describe('authOf', () => {
     assert.deepEqual(built, [
       {
         name: 'GoogleAuth',
-        options: { projectId: 'velo', scopes: ['https://www.googleapis.com/auth/cloud-platform'] },
+        options: {
+          projectId: 'velo',
+          clientOptions: RENEWAL,
+          scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+        },
       },
     ]);
     assert.equal(gcpCredentials.hasSource({ projectId: 'velo' }), false);
@@ -98,7 +112,11 @@ describe('authOf', () => {
     assert.deepEqual(built, [
       {
         name: 'GoogleAuth',
-        options: { credentials: JSON.parse(KEY) as unknown, scopes: ['scope-a'] },
+        options: {
+          credentials: JSON.parse(KEY) as unknown,
+          clientOptions: RENEWAL,
+          scopes: ['scope-a'],
+        },
       },
     ]);
   });
@@ -116,6 +134,7 @@ describe('authOf', () => {
       sourceClient: 'source-client',
       targetPrincipal: 'reports@velo.iam.gserviceaccount.com',
       targetScopes: ['https://www.googleapis.com/auth/cloud-platform'],
+      ...RENEWAL,
     });
     assert.equal(
       (auth as unknown as { options: Record<string, unknown> }).options['projectId'],
@@ -141,6 +160,57 @@ describe('bearerOf', () => {
     token = null;
     assert.equal(await testTool.rejectionCodeOf(bearer()), 'leyyo.cloud.gcp.no-token');
   });
+
+  test('[cloud-t70] a token that never comes fails its calls after 30 seconds', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const auth = { getAccessToken: () => new Promise(() => undefined) } as unknown as GoogleAuth;
+    const failed = assert.rejects(gcpCredentials.bearerOf(auth)(), ServiceUnavailableError);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await failed;
+  });
+
+  test('[cloud-t76] an early refresh that fails or hangs gives the current token until it expires', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const down = new ServiceUnavailableError({ provider: 'google' });
+    let calls = 0;
+    let next = (): Promise<string> => Promise.reject(down);
+    const credentials = {
+      access_token: 'ya29.current',
+      expiry_date: Date.parse('2026-11-22T10:04:00Z'),
+    };
+    const auth = {
+      cachedCredential: { credentials },
+      getAccessToken: () => {
+        calls++;
+        return next();
+      },
+    } as unknown as GoogleAuth;
+    const bearer = gcpCredentials.bearerOf(auth);
+    assert.equal(await bearer(), 'ya29.current');
+    // Not asked again by every call.
+    assert.equal(await bearer(), 'ya29.current');
+    assert.equal(calls, 1);
+    vi.setSystemTime(new Date('2026-11-22T10:01:00Z'));
+    next = () => new Promise(() => undefined);
+    let given: string | undefined;
+    void bearer({ timeoutMs: 800 }).then((t) => (given = t));
+    await vi.advanceTimersByTimeAsync(200);
+    assert.equal(given, 'ya29.current');
+    vi.setSystemTime(new Date('2026-11-22T10:02:00Z'));
+    const waiting = bearer();
+    await vi.advanceTimersByTimeAsync(2000);
+    assert.equal(await waiting, 'ya29.current');
+    assert.equal(calls, 3);
+    vi.setSystemTime(new Date('2026-11-22T10:04:01Z'));
+    next = () => Promise.reject(down);
+    await assert.rejects(bearer(), ServiceUnavailableError);
+  });
 });
 
 describe('subject', () => {
@@ -155,7 +225,7 @@ describe('subject', () => {
         name: 'GoogleAuth',
         options: {
           credentials: JSON.parse(KEY) as unknown,
-          clientOptions: { subject: 'orders@velo.example' },
+          clientOptions: { ...RENEWAL, subject: 'orders@velo.example' },
           scopes: ['https://www.googleapis.com/auth/gmail.send'],
         },
       },

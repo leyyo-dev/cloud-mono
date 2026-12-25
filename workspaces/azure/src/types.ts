@@ -64,7 +64,15 @@ export type AzureCredentialsFieldsClass<B extends AzureCredentialsBase> = B &
   (abstract new (...args: any[]) => AzureCredentialsFields);
 
 /** Gives the bearer token of a REST call; the shape of `tokenProvider` of `@leyyo/http`. */
-export type AzureBearerProvider = () => Promise<string>;
+export interface AzureBearerProvider {
+  /** The token; `timeoutMs` is the time limit of the call it is for (`HttpClient` gives it). */
+  (call?: { readonly timeoutMs?: number | undefined }): Promise<string>;
+  /**
+   * Tells that the called service refused `token` (401): the next call asks for a new one. Optional
+   * in the type only, so a plain function is still a `AzureBearerProvider`; `bearerOf` always gives it.
+   */
+  refuse?(token: string): void;
+}
 
 /**
  * The Entra ID credentials of every Leyyo Azure driver: the config fields, a `TokenCredential` of

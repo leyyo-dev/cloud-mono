@@ -99,3 +99,22 @@ new Storage({ projectId, authClient: auth });
 // tokenProvider of an HttpClient (@leyyo/http)
 const tokenProvider = gcpCredentials.bearerOf(auth);
 ```
+
+**Behaviour change (2026-12-25):** a call waits at most 30 seconds for a token, then it fails with
+`ServiceUnavailableError` (`op: 'credentials-timeout'`). Before, a token endpoint or a metadata
+server that never answered held every call.
+
+**Behaviour change (2026-12-25):** google-auth-library renews a token 5 minutes before it expires.
+When that fails, or takes longer than 2 seconds, `bearerOf` goes on with the current one until it
+expires, with a warning; the next try is 30 seconds later (cloud-t76). Before, the calls failed
+although it was still valid. A call with a time limit waits at most a quarter of it: the `timeoutMs`
+its client gives or the time left of the incoming call (`callDeadline`). `tokenProvider.refuse(token)`
+tells that the called service refused a token (401): the next call gets a new one (cloud-t82).
+
+**Behaviour change (2026-12-25):** a Google SDK client given the `auth` itself renews on its own, now a
+minute before the end (`eagerRefreshThresholdMillis`), not five: a token endpoint that is down fails
+no call before that. Its requests over HTTP answered with 401 or 403 renew the token and go once more
+(`forceRefreshOnFailure`), so a denied call costs a token and a second request (cloud-t81). Not
+covered: the last minute, a renewal that hangs (the call's own time limit ends it), a refused
+token of a gRPC client, and the credentials file of an impersonated service account, whose client
+the library builds without these options.

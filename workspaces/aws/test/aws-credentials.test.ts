@@ -1,6 +1,14 @@
 import { afterEach, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { Config, config, envSource, Field } from '@leyyo/core';
+import {
+  asl,
+  callDeadline,
+  Config,
+  config,
+  envSource,
+  Field,
+  ServiceUnavailableError,
+} from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
 import { awsSigV4Signer } from '@leyyo/http-signers';
 import type { AwsCredentialIdentity } from '@smithy/types';
@@ -9,6 +17,8 @@ import { awsCredentials } from '@leyyo/cloud-aws';
 /** What the mocked providers of the AWS SDK were built with, and how often they were read. */
 const calls: { name: string; init: unknown }[] = [];
 let reads = 0;
+/** The answer of a read, when it is not `nextIdentity` at once. */
+let hung: Promise<AwsCredentialIdentity> | undefined;
 let nextIdentity: AwsCredentialIdentity = { accessKeyId: 'AKCHAIN', secretAccessKey: 'chain' };
 /** Whether the mocked `@aws-sdk/credential-providers` was loaded (its factory runs on the first import). */
 const sdk = vi.hoisted(() => ({ isLoaded: false }));
@@ -19,7 +29,7 @@ vi.mock('@aws-sdk/credential-providers', () => {
     calls.push({ name, init });
     return () => {
       reads++;
-      return Promise.resolve(nextIdentity);
+      return hung ?? Promise.resolve(nextIdentity);
     };
   };
   return {
@@ -49,6 +59,7 @@ class SecondConfig extends awsCredentials.fieldsOf(Object) {}
 afterEach(() => {
   calls.length = 0;
   reads = 0;
+  hung = undefined;
   nextIdentity = { accessKeyId: 'AKCHAIN', secretAccessKey: 'chain' };
   config.$testReset();
   vi.unstubAllEnvs();
@@ -182,6 +193,104 @@ describe('providerOf', () => {
     assert.equal((await provider()).accessKeyId, 'ASIA2');
     assert.equal(reads, 2);
     await provider();
+    assert.equal(reads, 2);
+  });
+
+  test('[cloud-t74] an early read that fails or hangs gives the current credentials until they expire', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
+    const down = new ServiceUnavailableError({ provider: 'sts' });
+    nextIdentity = {
+      accessKeyId: 'ASIA1',
+      secretAccessKey: 's1',
+      expiration: new Date('2026-11-22T11:00:00Z'),
+    };
+    const provider = awsCredentials.providerOf({});
+    await provider();
+    vi.setSystemTime(new Date('2026-11-22T10:56:00Z'));
+    hung = Promise.reject(down);
+    assert.equal((await provider()).accessKeyId, 'ASIA1');
+    assert.equal(reads, 2);
+    // Not asked again by every call.
+    assert.equal((await provider()).accessKeyId, 'ASIA1');
+    assert.equal(reads, 2);
+    vi.setSystemTime(new Date('2026-11-22T10:57:00Z'));
+    hung = new Promise(() => undefined);
+    const waiting = provider();
+    await vi.advanceTimersByTimeAsync(2000);
+    assert.equal((await waiting).accessKeyId, 'ASIA1');
+    assert.equal(reads, 3);
+    await vi.advanceTimersByTimeAsync(30_000);
+    vi.setSystemTime(new Date('2026-11-22T11:00:01Z'));
+    hung = Promise.reject(down);
+    await assert.rejects(provider(), ServiceUnavailableError);
+  });
+
+  test('[cloud-t80] an early read holds a signed call for a quarter of its own time only', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
+    nextIdentity = {
+      accessKeyId: 'ASIA1',
+      secretAccessKey: 's1',
+      expiration: new Date('2026-11-22T11:00:00Z'),
+    };
+    const provider = awsCredentials.providerOf({});
+    await provider();
+    const signer = awsCredentials.signerOf({
+      credentials: () => provider(),
+      region: 'eu-west-1',
+      service: 'neptune-db',
+    });
+    const request = {
+      method: 'GET',
+      url: 'https://db.velo.example/',
+      headers: {},
+      isStreamBody: false,
+      timeoutMs: 800,
+    } as const;
+    vi.setSystemTime(new Date('2026-11-22T10:56:00Z'));
+    hung = new Promise(() => undefined);
+    let isSigned = false;
+    void Promise.resolve(signer(request)).then(() => (isSigned = true));
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.waitFor(() => {
+      assert.equal(isSigned, true);
+    });
+    assert.ok(Date.now() < Date.parse('2026-11-22T10:56:01.500Z'));
+    // The time left of the incoming call counts too.
+    await vi.advanceTimersByTimeAsync(31_000);
+    let id: string | undefined;
+    void asl.run('http', () => {
+      callDeadline.set(400);
+      return provider().then((i) => (id = i.accessKeyId));
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(id, 'ASIA1');
+  });
+
+  test('[cloud-t68] a read that never ends fails its calls after 30 seconds, and the next call reads again', async () => {
+    vi.useFakeTimers();
+    let answer: (identity: AwsCredentialIdentity) => void = () => undefined;
+    hung = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const provider = awsCredentials.providerOf({});
+    const failed = Promise.all([
+      assert.rejects(provider(), ServiceUnavailableError),
+      assert.rejects(provider(), ServiceUnavailableError),
+    ]);
+    await vi.waitFor(() => {
+      assert.equal(reads, 1);
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await failed;
+    const late = answer;
+    hung = undefined;
+    nextIdentity = { ...nextIdentity, expiration: new Date(Date.now() + 1000) };
+    await provider();
+    assert.equal(reads, 2);
+    // One that ends late is kept: the next call has it.
+    late({ accessKeyId: 'AKLATE', secretAccessKey: 's' });
+    await vi.advanceTimersByTimeAsync(0);
+    assert.equal((await provider()).accessKeyId, 'AKLATE');
     assert.equal(reads, 2);
   });
 

@@ -54,7 +54,15 @@ export type GcpCredentialsFieldsClass<B extends GcpCredentialsBase> = B &
   (abstract new (...args: any[]) => GcpCredentialsFields);
 
 /** Gives the access token of a REST call; the shape of `tokenProvider` of `@leyyo/http`. */
-export type GcpBearerProvider = () => Promise<string>;
+export interface GcpBearerProvider {
+  /** The token; `timeoutMs` is the time limit of the call it is for (`HttpClient` gives it). */
+  (call?: { readonly timeoutMs?: number | undefined }): Promise<string>;
+  /**
+   * Tells that the called service refused `token` (401): the next call asks for a new one. Optional
+   * in the type only, so a plain function is still a `GcpBearerProvider`; `bearerOf` always gives it.
+   */
+  refuse?(token: string): void;
+}
 
 /**
  * The credentials of every Leyyo Google Cloud driver: the config fields, a `GoogleAuth` of

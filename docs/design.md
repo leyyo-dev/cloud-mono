@@ -28,7 +28,9 @@ opens on first use (`dsr.3.8`) loads it only on its first call. `[cloud-t29]`, `
   identity, and `fromTemporaryCredentials(...)` on top of them for a role. Without a source, the
   default chain (environment, shared files and SSO, the pod's IRSA variables, container and
   instance roles). The library is loaded on the first read; the credentials are kept until five
-  minutes before they expire, and concurrent reads share one call.
+  minutes before they expire, and concurrent reads share one call. An early read that fails or is
+  slow gives the current ones until they expire, with a warning (2026-12-25; the tokens of Azure
+  and Google Cloud alike).
 - `sdkProviderOf(options)`: `undefined` without a source, so an SDK client keeps its own default
   chain (which takes the client's region and config); the options are still checked.
 - `signerOf({ credentials, region, service })`: a `RequestSigner` of `@leyyo/http` that reads the
@@ -60,6 +62,9 @@ vector-mono/aws; email-mono/ses and sms-mono/aws later.
   `sdkCredentialOf`.
 - `bearerOf(credential, scopes)`: the `tokenProvider` of an `HttpClient` for REST calls (Microsoft
   Graph), keeping the token until five minutes before it expires or its refresh time.
+- A token a service refused (2026-12-25): the provider of `bearerOf` has `refuse(token)`, called by the
+  client that got the 401. `@azure/identity` has no public way to skip its cache, so a credential of
+  `credentialOf` is built anew.
 - The checks: two sources (`leyyo.cloud.azure.conflicting-credentials`), a secret or a certificate
   without the tenant and the client id, a certificate password without a certificate
   (`.partial-credentials`), a bearer without scopes (`.missing-scope`), a credential that gives
@@ -85,6 +90,10 @@ later. server-mono/azure (Azure Functions) reads no credentials.
   loaded on the first call.
 - `bearerOf(auth)`: the `tokenProvider` of an `HttpClient`; `google-auth-library` keeps and
   refreshes the token.
+- The renewal of the SDK clients is set by options of `google-auth-library` in `authOf`
+  (2026-12-25), not by a wrapper around its clients: a wrapper would have to imitate `AuthClient`
+  for every SDK. `eagerRefreshThresholdMillis: 0` is ignored by the library, and a minute leaves room for
+  clocks and requests on their way.
 - `subject` (decided 2026-11-22, for Gmail): the Workspace user of domain-wide delegation, in
   code only, given to google-auth-library as `clientOptions.subject`. It needs a service account
   key; with `impersonateServiceAccount` it is refused, since the impersonated account has no key

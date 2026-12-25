@@ -1,6 +1,15 @@
 import { afterEach, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { Config, config, envSource, Field, transportPolicy } from '@leyyo/core';
+import {
+  asl,
+  callDeadline,
+  Config,
+  config,
+  envSource,
+  Field,
+  ServiceUnavailableError,
+  transportPolicy,
+} from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
 import type { AccessToken, TokenCredential } from '@azure/core-auth';
 import { azureCredentials } from '@leyyo/cloud-azure';
@@ -97,6 +106,19 @@ describe('credentialOf', () => {
     assert.deepEqual(args, ['t', 'c', 's', { authorityHost: 'https://login.microsoftonline.us' }]);
   });
 
+  test('[cloud-t71] an authority that is no cloud of Microsoft is not looked up at login.microsoftonline.com', async () => {
+    const authorityHost = 'https://login.velo.example';
+    const { args } = await builtOf(
+      azureCredentials.credentialOf({
+        tenantId: 't',
+        clientId: 'c',
+        clientSecret: 's',
+        authorityHost,
+      }),
+    );
+    assert.deepEqual(args[3], { authorityHost, disableInstanceDiscovery: true });
+  });
+
   test('[cloud-t31] a client certificate with its password', async () => {
     const { name, args } = await builtOf(
       azureCredentials.credentialOf({
@@ -189,6 +211,136 @@ describe('bearerOf', () => {
     vi.setSystemTime(new Date('2026-11-22T10:56:00Z'));
     assert.equal(await bearer(), 't2');
     assert.equal(calls, 2);
+  });
+
+  test('[cloud-t75] an early request that fails or hangs gives the current token until it expires', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
+    const down = new ServiceUnavailableError({ provider: 'entra' });
+    let calls = 0;
+    let next = (): Promise<AccessToken | null> =>
+      Promise.resolve({ token: 't1', expiresOnTimestamp: Date.now() + 3_600_000 });
+    const credential: TokenCredential = {
+      getToken: () => {
+        calls++;
+        return next();
+      },
+    };
+    const bearer = azureCredentials.bearerOf(credential, ['scope/.default']);
+    await bearer();
+    vi.setSystemTime(new Date('2026-11-22T10:56:00Z'));
+    next = () => Promise.reject(down);
+    assert.equal(await bearer(), 't1');
+    // Not asked again by every call.
+    assert.equal(await bearer(), 't1');
+    assert.equal(calls, 2);
+    vi.setSystemTime(new Date('2026-11-22T10:57:00Z'));
+    next = () => new Promise(() => undefined);
+    const waiting = bearer();
+    await vi.advanceTimersByTimeAsync(2000);
+    assert.equal(await waiting, 't1');
+    assert.equal(calls, 3);
+    await vi.advanceTimersByTimeAsync(30_000);
+    vi.setSystemTime(new Date('2026-11-22T11:00:01Z'));
+    next = () => Promise.reject(down);
+    await assert.rejects(bearer(), ServiceUnavailableError);
+  });
+
+  test('[cloud-t78] an early request holds a call for a quarter of its own time only; a refused token is not given again', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T10:00:00Z') });
+    let calls = 0;
+    let next = (): Promise<AccessToken | null> =>
+      Promise.resolve({ token: `t${String(calls)}`, expiresOnTimestamp: Date.now() + 3_600_000 });
+    const give = next;
+    const credential: TokenCredential = {
+      getToken: () => {
+        calls++;
+        return next();
+      },
+    };
+    const bearer = azureCredentials.bearerOf(credential, ['scope/.default']);
+    await bearer();
+    vi.setSystemTime(new Date('2026-11-22T10:56:00Z'));
+    next = () => new Promise(() => undefined);
+    let given: string | undefined;
+    void bearer({ timeoutMs: 800 }).then((t) => (given = t));
+    await vi.advanceTimersByTimeAsync(200);
+    assert.equal(given, 't1');
+    await vi.advanceTimersByTimeAsync(30_000);
+    // The time left of the incoming call counts too.
+    given = undefined;
+    void asl.run('http', () => {
+      callDeadline.set(400);
+      return bearer().then((t) => (given = t));
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(given, 't1');
+    await vi.advanceTimersByTimeAsync(30_000);
+    next = give;
+    // Another token than the current one changes nothing.
+    bearer.refuse?.('t0');
+    vi.setSystemTime(new Date('2026-11-22T10:20:00Z'));
+    assert.equal(await bearer(), 't1');
+    bearer.refuse?.('t1');
+    assert.equal(await bearer(), 't4');
+  });
+
+  test('[cloud-t79] a refused token is not found again in the cache of @azure/identity: its credential is built anew', async () => {
+    const credential = azureCredentials.credentialOf({ managedIdentityClientId: 'id' });
+    const bearer = azureCredentials.bearerOf(credential, 'scope/.default');
+    const token = await bearer();
+    assert.equal(built.length, 1);
+    bearer.refuse?.(token);
+    await bearer();
+    assert.equal(built.length, 2);
+  });
+
+  test('[cloud-t69] a request that never ends fails its calls after 30 seconds, and the next call asks again', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const credential: TokenCredential = {
+      getToken: () => {
+        calls++;
+        return calls === 1
+          ? new Promise(() => undefined)
+          : Promise.resolve({ token: 't2', expiresOnTimestamp: Date.now() + 3_600_000 });
+      },
+    };
+    const bearer = azureCredentials.bearerOf(credential, ['scope/.default']);
+    const failed = Promise.all([
+      assert.rejects(bearer(), ServiceUnavailableError),
+      assert.rejects(bearer(), ServiceUnavailableError),
+    ]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await failed;
+    assert.equal(await bearer(), 't2');
+    assert.equal(calls, 2);
+  });
+
+  test('[cloud-t73] a credential that ends with its signal gives the same error', async () => {
+    vi.useFakeTimers();
+    const credential: TokenCredential = {
+      getToken: (_scopes, options) =>
+        new Promise((_resolve, reject) => {
+          const signal = options?.abortSignal;
+          signal?.addEventListener('abort', () => {
+            reject(new Error('The operation was aborted.'));
+          });
+        }),
+    };
+    // The timer of `AbortSignal.timeout` is not a fake one.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const stop = new AbortController();
+      setTimeout(() => {
+        stop.abort();
+      }, ms);
+      return stop.signal;
+    });
+    const failed = assert.rejects(
+      azureCredentials.bearerOf(credential, ['scope/.default'])(),
+      ServiceUnavailableError,
+    );
+    await vi.advanceTimersByTimeAsync(32_000);
+    await failed;
   });
 
   test('[cloud-t38] asks again once the refresh time of the token has come', async () => {

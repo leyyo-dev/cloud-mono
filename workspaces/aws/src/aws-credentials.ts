@@ -1,4 +1,15 @@
-import { Alias, DeveloperError, Field, Sealed, Secret } from '@leyyo/core';
+import {
+  Alias,
+  callDeadline,
+  DeveloperError,
+  Field,
+  logger,
+  Sealed,
+  Secret,
+  ServiceUnavailableError,
+  timeLimits,
+} from '@leyyo/core';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type * as credentialProviders from '@aws-sdk/credential-providers';
 import type { RequestSigner } from '@leyyo/http';
 import type { AwsCredentialIdentity, AwsCredentialIdentityProvider } from '@smithy/types';
@@ -15,6 +26,26 @@ type CredentialProviders = typeof credentialProviders;
 
 /** Credentials are read again this long before they expire (5 minutes), as the SDK does. */
 const REFRESH_MARGIN_MS = 300_000;
+
+/**
+ * How long one read of credentials may take (30 seconds). The SDK sets no limit for STS, and the
+ * calls share a read, so one that never ends would hold every call of the provider.
+ */
+const READ_TIMEOUT_MS = 30_000;
+
+/** How long a call waits for an early read while the current one is still valid (2 seconds). */
+const EARLY_WAIT_MS = 2000;
+
+/** The part of a call's own time limit that wait may take. */
+const EARLY_WAIT_PART = 4;
+
+/** After an early read failed, how long the current one is used before the next try (30 seconds). */
+const EARLY_RETRY_MS = 30_000;
+
+/** The time limit of the signed call that reads the credentials. */
+const callLimit = new AsyncLocalStorage<number>();
+
+const log = logger.named('leyyo.cloud.aws.AwsCredentials');
 
 class AwsCredentialsImpl implements AwsCredentials {
   fieldsOf<B extends AwsCredentialsBase>(base: B): AwsCredentialsFieldsClass<B> {
@@ -139,7 +170,11 @@ class AwsCredentialsImpl implements AwsCredentials {
     }
     const { credentials, region, service, shouldSendContentSha256 } = options;
     return async (request) => {
-      const identity = await credentials();
+      // An `@leyyo/http` before the field gives no limit.
+      const { timeoutMs } = request as { readonly timeoutMs?: number };
+      const identity = await (timeoutMs === undefined
+        ? credentials()
+        : callLimit.run(timeoutMs, credentials));
       const { awsSigV4Signer } = await import('@leyyo/http-signers');
       const signer = awsSigV4Signer({
         accessKeyId: identity.accessKeyId,
@@ -207,6 +242,7 @@ class AwsCredentialsImpl implements AwsCredentials {
   /**
    * A provider that loads the SDK's providers on its first call, keeps the credentials until
    * `REFRESH_MARGIN_MS` before they expire, and shares one read between the calls waiting for it.
+   * When that early read fails or is slow, the current credentials are given until they expire.
    */
   private _cached(
     make: (m: CredentialProviders) => AwsCredentialIdentityProvider,
@@ -214,24 +250,81 @@ class AwsCredentialsImpl implements AwsCredentials {
     let source: AwsCredentialIdentityProvider | undefined;
     let current: AwsCredentialIdentity | undefined;
     let pending: Promise<AwsCredentialIdentity> | undefined;
+    let retryAt = 0;
     const read = async (): Promise<AwsCredentialIdentity> => {
       source ??= make(await import('@aws-sdk/credential-providers'));
-      return source();
+      // Kept also when it comes after its time: the next call finds it.
+      current = await source();
+      return current;
     };
-    return () => {
-      if (current !== undefined && !this._isStale(current)) {
-        return Promise.resolve(current);
+    return async () => {
+      const kept = current;
+      if (
+        kept !== undefined &&
+        (!this._isStale(kept) || (this._isValid(kept) && Date.now() < retryAt))
+      ) {
+        return kept;
       }
-      pending ??= read()
-        .then((identity) => {
-          current = identity;
-          return identity;
-        })
-        .finally(() => {
-          pending = undefined;
+      const reading = (pending ??= this._within(read()).finally(() => {
+        pending = undefined;
+      }));
+      if (kept === undefined || !this._isValid(kept)) {
+        return reading;
+      }
+      const failure = await this._failureOf(reading, callLimit.getStore());
+      if (failure === undefined || !this._isValid(kept)) {
+        return reading;
+      }
+      if (Date.now() >= retryAt) {
+        retryAt = Date.now() + EARLY_RETRY_MS;
+        log.warn('AWS credentials were not renewed; the current ones are used', failure, {
+          expiresAt: kept.expiration?.toISOString(),
         });
-      return pending;
+      }
+      return kept;
     };
+  }
+
+  /**
+   * The read, for at most `READ_TIMEOUT_MS`; the next call then starts a new one.
+   * @throws {ServiceUnavailableError} `op: 'credentials-timeout'` when it took longer.
+   */
+  private async _within<T>(reading: Promise<T>): Promise<T> {
+    if (await timeLimits.outlasts(reading, READ_TIMEOUT_MS)) {
+      throw new ServiceUnavailableError({
+        provider: 'aws',
+        op: 'credentials-timeout',
+        timeoutMs: READ_TIMEOUT_MS,
+      });
+    }
+    return reading;
+  }
+
+  /**
+   * Why an early read gave nothing in time; `undefined` when it did: `EARLY_WAIT_MS`, at most a
+   * quarter of `limitMs` (the call's own time limit) and of the time left of the incoming call.
+   */
+  private async _failureOf(reading: Promise<unknown>, limitMs = Infinity): Promise<unknown> {
+    const leftMs = Math.min(limitMs, callDeadline.remainingMs ?? Infinity);
+    const timeoutMs = Math.max(1, Math.min(EARLY_WAIT_MS, Math.floor(leftMs / EARLY_WAIT_PART)));
+    if (await timeLimits.outlasts(reading, timeoutMs)) {
+      return new ServiceUnavailableError({
+        provider: 'aws',
+        op: 'credentials-timeout',
+        timeoutMs,
+      });
+    }
+    try {
+      await reading;
+      return undefined;
+    } catch (e) {
+      return e;
+    }
+  }
+
+  /** Whether credentials have not expired. */
+  private _isValid(identity: AwsCredentialIdentity): boolean {
+    return identity.expiration === undefined || identity.expiration.getTime() > Date.now();
   }
 
   /** Whether credentials expire within `REFRESH_MARGIN_MS`; credentials without an expiry never do. */
