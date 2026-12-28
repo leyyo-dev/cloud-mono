@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/cloud-azure",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Azure credentials of the Leyyo platform for Node.js: one Entra ID config (client secret, certificate, workload and managed identity) for every Azure driver, resolved by @azure/identity, and a bearer token for REST calls",
   "keywords": [
     "leyyo",
@@ -41,7 +41,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.existsSync('src/assets')&&fs.cpSync('src/assets','dist/assets',{recursive:true})\" && leyyo-build manifest",
+    "build": "leyyo build",
     "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -61,9 +61,9 @@
     "@azure/identity": "^4.14.1"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.317"
+    "@leyyo/core": "^2.0.321"
   },
   "devDependencies": {
-    "@leyyo/core": "^2.0.317"
+    "@leyyo/core": "^2.0.321"
   }
 }

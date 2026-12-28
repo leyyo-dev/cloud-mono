@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/cloud-gcp",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Google Cloud credentials of the Leyyo platform for Node.js: one config (project, key or federation JSON, impersonation) for every Google Cloud driver, resolved by google-auth-library, and an access token for REST calls",
   "keywords": [
     "leyyo",
@@ -41,7 +41,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.existsSync('src/assets')&&fs.cpSync('src/assets','dist/assets',{recursive:true})\" && leyyo-build manifest",
+    "build": "leyyo build",
     "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -60,9 +60,9 @@
     "google-auth-library": "^11.3.3"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.317"
+    "@leyyo/core": "^2.0.321"
   },
   "devDependencies": {
-    "@leyyo/core": "^2.0.317"
+    "@leyyo/core": "^2.0.321"
   }
 }

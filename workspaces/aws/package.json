@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/cloud-aws",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "AWS credentials of the Leyyo platform for Node.js: one config of keys, profile, assumed role and web identity for every AWS driver, resolved by the AWS SDK's providers, and a SigV4 signer on them",
   "keywords": [
     "leyyo",
@@ -41,7 +41,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.existsSync('src/assets')&&fs.cpSync('src/assets','dist/assets',{recursive:true})\" && leyyo-build manifest",
+    "build": "leyyo build",
     "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -61,9 +61,9 @@
     "@smithy/types": "^4.20.0"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.317",
-    "@leyyo/http": "^2.0.70",
-    "@leyyo/http-signers": "^0.1.0"
+    "@leyyo/core": "^2.0.321",
+    "@leyyo/http": "^2.0.75",
+    "@leyyo/http-signers": "^0.1.18"
   },
   "peerDependenciesMeta": {
     "@leyyo/http": {
@@ -74,8 +74,8 @@
     }
   },
   "devDependencies": {
-    "@leyyo/core": "^2.0.317",
-    "@leyyo/http": "^2.0.70",
-    "@leyyo/http-signers": "^0.1.0"
+    "@leyyo/core": "^2.0.321",
+    "@leyyo/http": "^2.0.75",
+    "@leyyo/http-signers": "^0.1.18"
   }
 }
