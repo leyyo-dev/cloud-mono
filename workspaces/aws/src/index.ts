@@ -1,4 +1,4 @@
-import './guard.ts';
+import './leyyo/guard.ts';
 
 export { awsCredentials } from './aws-credentials.ts';
 export type {

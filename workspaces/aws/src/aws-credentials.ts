@@ -20,6 +20,7 @@ import type {
   AwsCredentialsOptions,
   AwsSignerOptions,
 } from './types.ts';
+import { FQN } from './leyyo/namespace.ts';
 
 /** The module of the AWS SDK's credential providers, loaded on the first read. */
 type CredentialProviders = typeof credentialProviders;
@@ -45,7 +46,7 @@ const EARLY_RETRY_MS = 30_000;
 /** The time limit of the signed call that reads the credentials. */
 const callLimit = new AsyncLocalStorage<number>();
 
-const log = logger.named('leyyo.cloud.aws.AwsCredentials');
+const log = logger.named(FQN.of('AwsCredentials'));
 
 class AwsCredentialsImpl implements AwsCredentials {
   fieldsOf<B extends AwsCredentialsBase>(base: B): AwsCredentialsFieldsClass<B> {

@@ -18,6 +18,7 @@ import type {
   GcpCredentialsFieldsClass,
   GcpCredentialsOptions,
 } from './types.ts';
+import { FQN } from './leyyo/namespace.ts';
 
 /** The scope of the tokens when the options give none: every Google Cloud API. */
 const CLOUD_PLATFORM = 'https://www.googleapis.com/auth/cloud-platform';
@@ -44,7 +45,7 @@ const EARLY_WAIT_PART = 4;
 /** After an early refresh failed, how long the current one is used before the next try (30 seconds). */
 const EARLY_RETRY_MS = 30_000;
 
-const log = logger.named('leyyo.cloud.gcp.GcpCredentials');
+const log = logger.named(FQN.of('GcpCredentials'));
 
 /** The keys of a credentials JSON that name where a token is asked for. */
 const TOKEN_KEYS: readonly string[] = [

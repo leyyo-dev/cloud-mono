@@ -17,7 +17,7 @@ a CI runs needs it.
 
 English, JSDoc on every export, `.ts` extensions in relative imports, `import type`, full
 strictness, no `any`, standard TC39 decorators, `@leyyo/core` imported first. FQNs come from each
-package's `src/namespace.ts` (`FQN.of('X')`, prefix `leyyo.cloud.{cloud}`), made with
+package's `src/leyyo/namespace.ts` (`FQN.of('X')`, prefix `leyyo.cloud.{cloud}`), made with
 `leyyo g fqn leyyo.cloud.{cloud} -w {cloud}` when a package first needs one.
 
 - Every package is `@leyyo/cloud-{cloud}` in `workspaces/{cloud}`, with the cloud ids of the leyyo

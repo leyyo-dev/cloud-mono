@@ -18,6 +18,7 @@ import type {
   AzureCredentialsFieldsClass,
   AzureCredentialsOptions,
 } from './types.ts';
+import { FQN } from './leyyo/namespace.ts';
 
 /** The module of `@azure/identity`, loaded on the first token. */
 type AzureIdentity = typeof azureIdentity;
@@ -40,7 +41,7 @@ const EARLY_WAIT_PART = 4;
 /** After an early request failed, how long the current one is used before the next try (30 seconds). */
 const EARLY_RETRY_MS = 30_000;
 
-const log = logger.named('leyyo.cloud.azure.AzureCredentials');
+const log = logger.named(FQN.of('AzureCredentials'));
 
 /** When the request itself is stopped: after the call gave up, so the caller gets the call's error. */
 const STOP_AFTER_MS = READ_TIMEOUT_MS + 1000;

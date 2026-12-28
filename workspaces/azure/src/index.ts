@@ -1,4 +1,4 @@
-import './guard.ts';
+import './leyyo/guard.ts';
 
 export { azureCredentials } from './azure-credentials.ts';
 export type {
