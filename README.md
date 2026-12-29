@@ -18,6 +18,8 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+_Credentials and connection settings for cloud providers._
+
 # @leyyo/cloud-mono
 
 Cloud credentials of the Leyyo platform for Node.js: one config and resolver per cloud (AWS, Azure, Google Cloud) for every driver that calls it
