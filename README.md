@@ -31,11 +31,11 @@ credential read, token or signed request.
 
 Workspaces (each versions on its own):
 
-| Workspace | Folder             | Package              | What it is                                                                              |
-| --------- | ------------------ | -------------------- | --------------------------------------------------------------------------------------- |
-| aws       | `workspaces/aws`   | `@leyyo/cloud-aws`   | AWS credentials: keys, profile, role, web identity; a SigV4 signer on them              |
-| azure     | `workspaces/azure` | `@leyyo/cloud-azure` | Entra ID credentials: secret, certificate, workload and managed identity; bearer tokens |
-| gcp       | `workspaces/gcp`   | `@leyyo/cloud-gcp`   | Google Cloud credentials: key or federation JSON, impersonation, ADC; access tokens     |
+| Workspace                                                                   | Package                                                                  | What it is                                                                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [aws](https://github.com/leyyo-dev/cloud-mono/tree/main/workspaces/aws)     | [`@leyyo/cloud-aws`](https://www.npmjs.com/package/@leyyo/cloud-aws)     | AWS credentials: keys, profile, role, web identity; a SigV4 signer on them              |
+| [azure](https://github.com/leyyo-dev/cloud-mono/tree/main/workspaces/azure) | [`@leyyo/cloud-azure`](https://www.npmjs.com/package/@leyyo/cloud-azure) | Entra ID credentials: secret, certificate, workload and managed identity; bearer tokens |
+| [gcp](https://github.com/leyyo-dev/cloud-mono/tree/main/workspaces/gcp)     | [`@leyyo/cloud-gcp`](https://www.npmjs.com/package/@leyyo/cloud-gcp)     | Google Cloud credentials: key or federation JSON, impersonation, ADC; access tokens     |
 
 ## Commands
 
